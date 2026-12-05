@@ -4,7 +4,15 @@
 
 Kaert is een kleine app om klantenkaarten (getrouwheidskaarten) te bewaren. Je tikt op een kaart en de barcode verschijnt groot op een wit scherm, met het nummer eronder. Dat laat je scannen aan de kassa. Gemaakt als vervanger voor de kaarten in Klarna (vroeger Stocard).
 
-> 🇬🇧 *English summary:* Kaert is a self-hosted, privacy-friendly loyalty card wallet. It is an installable PWA (works offline), with an optional tiny Python server so a family shares one list, and a Wear OS app. Barcodes are rendered on-device (bwip-js); scanning uses the camera (BarcodeDetector/ZXing). There is no tracking and no cloud service. It also comes in a serverless "local" mode on GitHub Pages. The UI is in Dutch.
+<p align="center">
+  <img src="docs/img/gsm-lijst.png" width="220" alt="Lijst met klantenkaarten">
+  &nbsp;
+  <img src="docs/img/gsm-barcode.png" width="220" alt="Barcode groot op het scherm">
+  &nbsp;
+  <img src="docs/img/horloge-barcode.png" width="220" alt="Barcode op een Wear OS-horloge">
+</p>
+
+> 🇬🇧 *English summary:* Kaert is a self-hosted, privacy-friendly loyalty card wallet. It is an installable PWA (works offline), with an optional tiny Python server so a family shares one list, and a Wear OS app. Barcodes are rendered on-device (bwip-js); scanning uses the camera (BarcodeDetector/ZXing). There is no tracking and no cloud service. Without a server it runs in a "local" mode (cards stay on the phone). The UI is in Dutch.
 
 ---
 
@@ -12,13 +20,18 @@ Kaert is een kleine app om klantenkaarten (getrouwheidskaarten) te bewaren. Je t
 
 | | **1. Alleen op je gsm** | **2. Met eigen server** (gezin) | **3. Op je horloge** (Wear OS) |
 |---|---|---|---|
-| Wat | De web-app op GitHub Pages, geïnstalleerd op je startscherm | Dezelfde app op je eigen server, achter een login | Een Wear OS-app die de kaarten van je server haalt |
+| Wat | De map `web/` op een eigen https-webadres, geïnstalleerd op je startscherm | Dezelfde app op je eigen server, achter een login | Een Wear OS-app die de kaarten van je server haalt |
 | Kaarten staan | Alleen op dat ene toestel | Op je server, en elk toestel houdt een kopie voor offline | Op het horloge (kopie), bijgewerkt van je server |
 | Delen met gezin | Nee (wel via export/import) | Ja, iedereen ziet dezelfde lijst | Ja |
 | Automatisch winkellogo | Nee (zelf een foto kiezen) | Ja | Ja (van de server) |
-| Nodig | Niets | Docker + een reverse proxy met login | Optie 2 + een Wear OS 3+ horloge |
+| Nodig | Een plek voor een paar statische bestanden (https) | Docker + een reverse proxy met login | Optie 2 + een Wear OS 3+ horloge |
 
 ### Wat de app kan
+
+| Lijst (meest gebruikt / A–Z / toegevoegd) | Barcode of QR aan de kassa | Kaart toevoegen | Menu |
+|:---:|:---:|:---:|:---:|
+| <img src="docs/img/gsm-az.png" width="190" alt="Lijst A–Z"> | <img src="docs/img/gsm-qr.png" width="190" alt="QR-code"> | <img src="docs/img/gsm-nieuw.png" width="190" alt="Nieuwe kaart met automatisch logo"> | <img src="docs/img/gsm-menu.png" width="190" alt="Menu met horloge koppelen"> |
+
 - **Lijst** van kaarten met kleur en logo. Sorteren op *meest gebruikt* (standaard), *A–Z* of *volgorde van toevoegen*, en zoeken op naam.
 - **Tik op een kaart:** de barcode verschijnt groot op een wit scherm, het scherm blijft aan, en het nummer staat eronder (tik erop om het te kopiëren).
 - **Toevoegen:** scan de barcode met de camera, lees hem uit een **screenshot**, of typ het nummer in en kies het type.
@@ -30,13 +43,15 @@ Kaert is een kleine app om klantenkaarten (getrouwheidskaarten) te bewaren. Je t
 
 ## 1. Alleen op je gsm (geen server)
 
-1. Open **https://klaasvdb.github.io/Kaert/** op je gsm.
-2. Zet de app op je startscherm:
+De map [`web/`](web/) is een volledige app. Zonder server draait hij in **lokale modus**: de kaarten staan alleen op het toestel, in de opslag van de browser. Er gaat niets naar een server.
+
+1. Zet de inhoud van `web/` op een webadres met **https** (nodig voor de camera en om offline te werken). Dat kan op je eigen webserver, een NAS of een gratis statische host. `config.js` staat al op `modus: 'lokaal'`.
+2. Open dat adres op je gsm en zet de app op je startscherm:
    - **Android/Chrome:** ⋮ → *App installeren*;
    - **iPhone/Safari:** Deel-knop → *Zet op beginscherm*.
 3. Voeg je kaarten toe met **＋**.
 
-Je kaarten staan dan **alleen op dat toestel**, in de opslag van de browser. Er gaat niets naar GitHub of ergens anders. Maak af en toe een **export** (☰ → Exporteer) als back-up: als je de app verwijdert of de browsergegevens wist, zijn de kaarten weg.
+Maak af en toe een **export** (☰ → Exporteer) als back-up: als je de app verwijdert of de browsergegevens wist, zijn de kaarten weg.
 
 ---
 
@@ -87,6 +102,10 @@ Klarna heeft geen export. Het snelst gaat het zo:
 
 ## 3. Wear OS-app (horloge)
 
+| Koppelen met een code | Je kaarten | Barcode op volle helderheid |
+|:---:|:---:|:---:|
+| <img src="docs/img/horloge-koppelen.png" width="200" alt="Koppelcode op het horloge"> | <img src="docs/img/horloge-lijst.png" width="200" alt="Lijst op het horloge"> | <img src="docs/img/horloge-qr.png" width="200" alt="QR-code op het horloge"> |
+
 De app toont je kaarten als lijst. Tik erop en de barcode verschijnt op een wit scherm, op **maximale helderheid**. Veeg naar rechts om terug te gaan. De kaarten blijven op het horloge staan, dus het werkt ook zonder verbinding. De app heeft geen app op de gsm nodig: hij haalt de kaarten rechtstreeks bij je server, via wifi, LTE of de verbinding van je gsm.
 
 Getest in de emulator (rond, 466×466, Wear OS 5). Bedoeld voor Wear OS 3 of nieuwer (Galaxy Watch 4+, Pixel Watch, OnePlus Watch 3, …).
@@ -127,6 +146,7 @@ Zonder `keystore.properties` wordt de release met de debug-sleutel ondertekend (
 | Map | Inhoud |
 |---|---|
 | `web/` | De app (HTML/CSS/JS), service worker, manifest, `lib/` met bwip-js en ZXing |
+| `docs/img/` | Schermafbeeldingen (met verzonnen kaartnummers) |
 | `server/kaert.py` | De server (Python-standaardbibliotheek) |
 | `wear/` | De Wear OS-app (Kotlin, Jetpack Compose for Wear OS, ZXing) |
 | `voorbeelden/` | docker-compose, Caddy, Authelia |

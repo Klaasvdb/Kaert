@@ -199,7 +199,8 @@ fun LijstScherm(opslag: Opslag, open: (String) -> Unit, instellingen: () -> Unit
         scope.launch {
             status = try { Api.ververs(opslag); kaarten = opslag.kaarten(); "" }
             catch (e: NietGekoppeld) { opslag.ontkoppel(); ontkoppeld(); "" }
-            catch (e: Exception) { "Offline: kaarten van de laatste keer" }
+            catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (e: Exception) { android.util.Log.w("Kaert", "vernieuwen mislukt", e); "Offline: kaarten van de laatste keer" }
             bezig = false
         }
     }

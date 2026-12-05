@@ -1,6 +1,6 @@
 /* Service worker van Kaert: de app zelf staat in de cache, zodat hij in de winkel ook zonder internet opent.
    De kaarten zelf staan in localStorage (app.js). Alles onder api/ gaat altijd naar het netwerk.
-   Alle paden zijn relatief, zodat de app ook in een submap werkt (bv. GitHub Pages). */
+   Alle paden zijn relatief, zodat de app ook in een submap werkt. */
 const VERSIE = 'kaert-v4';
 const BASIS = self.registration.scope;
 const SCHIL = ['./', 'app.js', 'app.css', 'config.js', 'manifest.webmanifest', 'icoon-192.png', 'icoon-512.png', 'icoon-180.png',

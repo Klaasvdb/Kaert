@@ -72,9 +72,18 @@ fun leesKaarten(a: JSONArray): List<Kaart> = (0 until a.length()).map { i ->
 
 /** Gesprek met de Kaert-server (alleen de horloge-paden, zie README). */
 object Api {
+    /** Eén nieuwe poging bij een netwerkfout (bv. een verbinding die de server net sloot, of wisselende wifi/LTE). */
     private suspend fun vraag(url: String, methode: String = "GET", sleutel: String? = null): Pair<Int, JSONObject> =
+        try { vraagEenmaal(url, methode, sleutel) } catch (e: IOException) {
+            if (e.message?.startsWith("de server") == true || e.message?.startsWith("geen geldig") == true) throw e
+            kotlinx.coroutines.delay(500)
+            vraagEenmaal(url, methode, sleutel)
+        }
+
+    private suspend fun vraagEenmaal(url: String, methode: String, sleutel: String?): Pair<Int, JSONObject> =
         withContext(Dispatchers.IO) {
             val c = URL(url).openConnection() as HttpURLConnection
+            c.setRequestProperty("Connection", "close")   // geen hergebruikte (mogelijk al gesloten) verbinding
             try {
                 c.requestMethod = methode
                 c.connectTimeout = 10_000
