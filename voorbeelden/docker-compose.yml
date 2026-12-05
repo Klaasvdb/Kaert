@@ -1,0 +1,16 @@
+# Kaert met Docker Compose. Zet er altijd een reverse proxy MET LOGIN voor (zie Caddyfile en authelia.yml).
+services:
+  kaert:
+    build: ..
+    container_name: kaert
+    restart: unless-stopped
+    user: "1000:1000"            # eigenaar van ./data
+    ports:
+      - "127.0.0.1:8000:8000"    # alleen lokaal; de proxy praat ermee
+    volumes:
+      - ./data:/data
+    environment:
+      KAERT_TITEL: Kaarten
+      KAERT_LOGIN_URL: https://auth.example.com/
+      KAERT_ORIGIN: https://kaarten.example.com
+    mem_limit: 128m

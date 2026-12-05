@@ -1,0 +1,25 @@
+# Stukje voor de Authelia-configuratie (access_control). De volgorde telt: eerst de uitzonderingen.
+access_control:
+  default_policy: 'deny'
+  rules:
+    # Installeren als app: manifest en iconen worden zonder cookies opgehaald.
+    - domain: 'kaarten.example.com'
+      resources:
+        - '^/manifest\.webmanifest$'
+        - '^/icoon-(180|192|512)\.png$'
+      policy: 'bypass'
+    # Horloge (Wear OS): Kaert beveiligt deze paden zelf (koppelcode + sleutel per horloge).
+    - domain: 'kaarten.example.com'
+      resources:
+        - '^/api/wear/koppel/start$'
+        - '^/api/wear/koppel/status\?poll=[A-Za-z0-9_-]+$'
+        - '^/api/wear/kaarten$'
+      policy: 'bypass'
+    # De rest: alleen je gezin, met tweestapsverificatie.
+    - domain: 'kaarten.example.com'
+      policy: 'two_factor'
+      subject: 'group:gezin'
+
+# Tip: met remember_me blijf je maanden aangemeld op je gsm.
+session:
+  remember_me: '3M'

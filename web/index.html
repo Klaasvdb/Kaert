@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="nl-BE">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14181f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Kaert">
+<title>Kaert</title>
+<link rel="manifest" href="manifest.webmanifest" crossorigin="use-credentials">
+<link rel="icon" href="icoon-192.png">
+<link rel="apple-touch-icon" href="icoon-180.png">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header id="kop">
+  <h1 id="titel">Kaert</h1>
+  <input id="zoek" type="search" placeholder="Zoek…" autocomplete="off" aria-label="Zoek een kaart">
+  <button id="menuknop" class="rond" aria-label="Menu">☰</button>
+  <div id="sorteer" role="radiogroup" aria-label="Sorteren">
+    <button data-sort="gebruik" role="radio">Meest gebruikt</button>
+    <button data-sort="naam" role="radio">A–Z</button>
+    <button data-sort="toegevoegd" role="radio">Toegevoegd</button>
+  </div>
+</header>
+<div id="melding" hidden></div>
+<main id="lijst" aria-live="polite"></main>
+<button id="nieuw" class="zwevend" aria-label="Kaart toevoegen">＋</button>
+
+<!-- Barcode groot -->
+<section id="toon" class="laag wit" hidden>
+  <div class="toonkop">
+    <span id="toonnaam"></span>
+    <button id="toonwijzig" class="tekstknop">Wijzig</button>
+  </div>
+  <div id="toonbarcode"></div>
+  <div id="toonnummer" title="Tik om te kopiëren"></div>
+  <div id="toonnotitie"></div>
+  <div id="toontip">Zet je scherm op de helderste stand.</div>
+  <button id="toonsluit" class="grote knop donker">Sluiten</button>
+</section>
+
+<!-- Toevoegen / wijzigen -->
+<section id="vorm" class="laag" hidden>
+  <div class="laagkop">
+    <button id="vormsluit" class="tekstknop">Annuleer</button>
+    <h2 id="vormtitel">Nieuwe kaart</h2>
+    <button id="vormbewaar" class="tekstknop sterk">Bewaar</button>
+  </div>
+  <div class="vormlijf">
+    <div class="rij2">
+      <button id="scanknop" class="grote knop">📷 Scan barcode</button>
+      <button id="fotoknop" class="grote knop grijs">🖼️ Uit screenshot</button>
+    </div>
+    <input id="fotobestand" type="file" accept="image/*" hidden>
+    <label>Naam winkel<input id="v_naam" maxlength="60" autocomplete="off" placeholder="bv. Colruyt"></label>
+    <label>Nummer<input id="v_nummer" autocomplete="off" inputmode="text" placeholder="cijfers of tekst van de barcode"></label>
+    <label>Type barcode
+      <select id="v_type">
+        <option value="ean13">EAN-13 (13 cijfers)</option>
+        <option value="ean8">EAN-8 (8 cijfers)</option>
+        <option value="code128">Code 128</option>
+        <option value="code39">Code 39</option>
+        <option value="code93">Code 93</option>
+        <option value="upca">UPC-A (12 cijfers)</option>
+        <option value="upce">UPC-E</option>
+        <option value="interleaved2of5">ITF (Interleaved 2 of 5)</option>
+        <option value="itf14">ITF-14</option>
+        <option value="rationalizedCodabar">Codabar</option>
+        <option value="qrcode">QR-code</option>
+        <option value="pdf417">PDF417</option>
+        <option value="azteccode">Aztec</option>
+        <option value="datamatrix">Data Matrix</option>
+      </select>
+    </label>
+    <div id="voorbeeld" class="voorbeeld"></div>
+    <div class="label">Kleur</div>
+    <div id="kleuren" class="kleuren"></div>
+    <div class="label">Logo (optioneel)</div>
+    <div class="logorij">
+      <span id="logotoon" class="logotoon"></span>
+      <button id="logozoek" class="knop grijs alleenserver">🔍 Zoek logo</button>
+      <button id="logoknop" class="knop grijs">Eigen foto</button>
+      <button id="logoweg" class="knop grijs" hidden>Weg</button>
+    </div>
+    <p class="klein alleenserver">Het logo wordt automatisch gezocht als je de naam van een gekende winkel typt. De kleur volgt het logo, tenzij je zelf een kleur kiest.</p>
+    <p class="klein alleenlokaal">Kies een foto of screenshot van het logo; de kaartkleur past zich aan.</p>
+    <input id="logobestand" type="file" accept="image/*" hidden>
+    <label>Notitie (optioneel)<textarea id="v_notitie" rows="2" maxlength="500" placeholder="bv. op naam van mama"></textarea></label>
+    <button id="vormwis" class="grote knop rood" hidden>Kaart verwijderen</button>
+  </div>
+</section>
+
+<!-- Camera -->
+<section id="scan" class="laag zwart" hidden>
+  <video id="video" playsinline muted></video>
+  <div class="kader"></div>
+  <div id="scantekst">Richt de camera op de barcode</div>
+  <button id="scansluit" class="grote knop">Stop</button>
+</section>
+
+<!-- Menu -->
+<section id="menu" class="laag" hidden>
+  <div class="laagkop">
+    <span></span><h2>Menu</h2>
+    <button id="menusluit" class="tekstknop">Klaar</button>
+  </div>
+  <div class="vormlijf">
+    <button id="m_export" class="grote knop">⬇️ Exporteer (JSON)</button>
+    <button id="m_import" class="grote knop grijs">⬆️ Importeer (JSON)</button>
+    <input id="importbestand" type="file" accept="application/json,.json" hidden>
+    <button id="m_logos" class="grote knop grijs alleenserver">🏷️ Logo's zoeken voor kaarten zonder logo</button>
+    <button id="m_ververs" class="grote knop grijs alleenserver">🔄 Ververs van de server</button>
+    <p id="m_status" class="klein"></p>
+    <p class="klein alleenlokaal">Je kaarten staan alleen op dit toestel. Maak af en toe een export als back-up.</p>
+    <details id="h_details" class="alleenserver">
+      <summary>⌚ Horloge koppelen (Wear OS)</summary>
+      <p class="klein">Open Kaert op je horloge: het toont een code van 6 tekens. Vul die hier in.</p>
+      <label>Code van het horloge<input id="h_code" maxlength="7" autocomplete="off" autocapitalize="characters" placeholder="bv. K7P2QX"></label>
+      <label>Naam<input id="h_naam" maxlength="40" placeholder="bv. Horloge Klaas"></label>
+      <button id="h_koppel" class="grote knop">Koppelen</button>
+      <ul id="h_lijst" class="horloges"></ul>
+    </details>
+    <details>
+      <summary>Kaarten overzetten uit een andere app (bv. Klarna/Stocard)</summary>
+      <ol class="klein">
+        <li>Klarna heeft geen export. Open in die app een kaart zodat de barcode groot staat.</li>
+        <li>Snelst: open hier <b>＋ → Scan barcode</b> op een tweede toestel (gsm van iemand anders, tablet of laptop met webcam) en scan het scherm.</li>
+        <li>Met één gsm: neem een <b>screenshot</b> van elke kaart en kies hier <b>＋ → Uit screenshot</b>.</li>
+        <li>Lukt scannen niet: typ het nummer onder de barcode over en kies het type (meestal EAN-13 of Code 128).</li>
+      </ol>
+    </details>
+    <p class="klein">Barcodes worden op je toestel getekend (bwip-js, MIT) en gescand met de camera (ZXing, Apache-2.0). Geen trackers. <span class="alleenserver">Logo's haalt je eigen server één keer op bij de website van de winkel.</span> <a href="https://github.com/Klaasvdb/Kaert">Broncode</a></p>
+  </div>
+</section>
+
+<script src="config.js"></script>
+<script src="lib/bwip-js-min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+# Caddy met Authelia (forward auth). Pas de domeinen aan.
+(authelia) {
+	forward_auth authelia:9091 {
+		uri /api/authz/forward-auth
+		copy_headers Remote-User Remote-Groups Remote-Email Remote-Name
+	}
+}
+
+kaarten.example.com {
+	encode zstd gzip
+	import authelia
+	reverse_proxy kaert:8000
+}

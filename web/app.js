@@ -1,0 +1,647 @@
+'use strict';
+/* Kaert — klantenkaarten op je gsm. Werkt offline: de lijst staat ook in localStorage.
+   Twee modi (config.js): 'server' = gedeelde lijst op je eigen server, 'lokaal' = alleen op dit toestel. */
+
+const CONFIG = Object.assign({ modus: 'lokaal', loginUrl: '', titel: 'Kaert' }, window.KAERT || {});
+const LOKAAL = CONFIG.modus !== 'server';
+
+const $ = (id) => document.getElementById(id);
+const CACHE = 'kaarten-cache';
+const GEBRUIK = 'kaarten-gebruik';
+const KLEUREN = ['#e30613', '#f28c00', '#f5c400', '#2e9e44', '#00843d', '#0077c8', '#003f8a', '#6b2c91', '#d6338a', '#5b4636', '#3b4250', '#111111'];
+const TWEED = new Set(['qrcode', 'pdf417', 'azteccode', 'datamatrix']);
+// Namen van BarcodeDetector en ZXing -> bwip-js
+const FORMAAT = {
+  ean_13: 'ean13', ean_8: 'ean8', upc_a: 'upca', upc_e: 'upce', code_128: 'code128',
+  code_39: 'code39', code_93: 'code93', itf: 'itf', codabar: 'rationalizedCodabar',
+  qr_code: 'qrcode', pdf417: 'pdf417', pdf_417: 'pdf417', aztec: 'azteccode', data_matrix: 'datamatrix',
+};
+
+let kaarten = [];
+let ik = '';
+let online = false;
+let bewerk = null;      // kaart die we wijzigen (null = nieuw)
+let vormKleur = KLEUREN[5];
+let vormLogo = '';
+let getoond = null;
+let wakeLock = null;
+
+/* ---------- opslag ---------- */
+function laadCache() {
+  try {
+    const d = JSON.parse(localStorage.getItem(CACHE) || 'null');
+    if (d && Array.isArray(d.kaarten)) { kaarten = d.kaarten; ik = d.ik || ''; }
+  } catch (e) { /* leeg */ }
+}
+function bewaarCache() {
+  try { localStorage.setItem(CACHE, JSON.stringify({ kaarten, ik, tijd: Date.now() })); } catch (e) { /* vol */ }
+}
+function gebruik() {
+  try { return JSON.parse(localStorage.getItem(GEBRUIK) || '{}'); } catch (e) { return {}; }
+}
+function telGebruik(id) {
+  const g = gebruik(); g[id] = (g[id] || 0) + 1;
+  localStorage.setItem(GEBRUIK, JSON.stringify(g));
+}
+
+/* ---------- server ---------- */
+class LoginNodig extends Error {}
+
+async function api(pad, opties = {}) {
+  if (LOKAAL) return lokaleApi(pad, opties);
+  const o = Object.assign({ credentials: 'same-origin', redirect: 'manual', cache: 'no-store' }, opties);
+  if (o.body && typeof o.body !== 'string') {
+    o.body = JSON.stringify(o.body);
+    o.headers = Object.assign({ 'Content-Type': 'application/json' }, o.headers || {});
+  }
+  let r;
+  try { r = await fetch(pad, o); } catch (e) { throw new Error('offline'); }
+  // Authelia stuurt een doorverwijzing (of 401) als de login verlopen is.
+  if (r.type === 'opaqueredirect' || r.status === 401 || r.status === 302 || r.redirected) throw new LoginNodig();
+  const ct = r.headers.get('content-type') || '';
+  if (!ct.includes('application/json')) throw new LoginNodig();
+  const d = await r.json();
+  if (!r.ok) throw new Error(d.fout || ('fout ' + r.status));
+  return d;
+}
+
+async function ververs(stil) {
+  if (LOKAAL) { online = false; toonLijst(); return; }
+  try {
+    const d = await api('/api/kaarten');
+    kaarten = d.kaarten; ik = d.ik || ''; online = true;
+    bewaarCache(); toonLijst(); melding('');
+    if (!stil) melding('Bijgewerkt: ' + kaarten.length + ' kaarten.', 2500);
+  } catch (e) {
+    online = false;
+    if (e instanceof LoginNodig) {
+      melding('Je bent afgemeld. De kaarten hieronder werken nog. <button id="aanmeld">Opnieuw aanmelden</button>');
+      const b = $('aanmeld'); if (b) b.onclick = aanmelden;
+    } else if (!stil || !kaarten.length) {
+      melding('Geen verbinding met de server: je ziet de kaarten van de laatste keer.');
+    }
+  }
+}
+
+function aanmelden() {
+  if (CONFIG.loginUrl) location.href = CONFIG.loginUrl + (CONFIG.loginUrl.includes('?') ? '&' : '?') + 'rd=' + encodeURIComponent(location.origin + '/');
+  else location.reload();
+}
+
+/* ---------- lokale modus: dezelfde "API", maar alles in localStorage ---------- */
+const TYPES = ['ean13', 'ean8', 'upca', 'upce', 'code128', 'code39', 'code93', 'interleaved2of5', 'itf14',
+  'rationalizedCodabar', 'qrcode', 'pdf417', 'azteccode', 'datamatrix'];
+function lokaleKaart(k, oud) {
+  if (!k || !String(k.naam || '').trim()) throw new Error('naam ontbreekt');
+  if (!String(k.nummer || '').trim()) throw new Error('nummer ontbreekt');
+  if (!TYPES.includes(k.type)) throw new Error('onbekend type: ' + k.type);
+  const nu = Math.floor(Date.now() / 1000);
+  return Object.assign({}, oud || {}, {
+    id: (oud && oud.id) || k.id || Math.random().toString(16).slice(2, 14),
+    naam: String(k.naam).trim().slice(0, 60), nummer: String(k.nummer).trim(), type: k.type,
+    kleur: /^#[0-9a-f]{6}$/i.test(k.kleur || '') ? k.kleur : '#3b6ea5',
+    logo: /^data:image\/(png|jpeg|webp);base64,/.test(k.logo || '') ? k.logo : '',
+    notitie: String(k.notitie || '').trim().slice(0, 500), gewijzigd: nu, gemaakt: (oud && oud.gemaakt) || nu,
+  });
+}
+async function lokaleApi(pad, o) {
+  const m = (o.method || 'GET').toUpperCase();
+  const body = o.body;
+  const lijst = kaarten.slice();
+  const bewaar = (l) => { kaarten = l; bewaarCache(); };
+  if (pad === '/api/kaarten' && m === 'GET') return { kaarten: lijst, ik: '' };
+  if (pad === '/api/export') return { formaat: 'kaert/1', kaarten: lijst };
+  if (pad === '/api/kaarten' && m === 'POST') { const k = lokaleKaart(body); bewaar(lijst.concat([k])); return k; }
+  const id = decodeURIComponent((pad.match(/^\/api\/kaarten\/(.+)$/) || [])[1] || '');
+  if (id && m === 'PUT') {
+    const i = lijst.findIndex((x) => x.id === id); if (i < 0) throw new Error('kaart bestaat niet');
+    lijst[i] = lokaleKaart(body, lijst[i]); bewaar(lijst); return lijst[i];
+  }
+  if (id && m === 'DELETE') { bewaar(lijst.filter((x) => x.id !== id)); return { ok: true }; }
+  if (pad === '/api/import' && m === 'POST') {
+    let l = body.modus === 'vervangen' ? [] : lijst; const fouten = []; let bij = 0, dubbel = 0;
+    const gekend = new Set(l.map((x) => x.type + '|' + x.nummer));
+    body.kaarten.forEach((x, i) => {
+      try {
+        const k = lokaleKaart(Object.assign({}, x, { id: undefined }));
+        if (gekend.has(k.type + '|' + k.nummer)) { dubbel++; return; }
+        gekend.add(k.type + '|' + k.nummer); l = l.concat([k]); bij++;
+      } catch (e) { fouten.push('kaart ' + (i + 1) + ': ' + e.message); }
+    });
+    bewaar(l); return { toegevoegd: bij, overgeslagen: dubbel, fouten };
+  }
+  throw new Error('niet beschikbaar zonder server');
+}
+
+let meldTimer;
+function melding(html, ms) {
+  const m = $('melding');
+  clearTimeout(meldTimer);
+  if (!html) { m.hidden = true; m.innerHTML = ''; return; }
+  m.innerHTML = html; m.hidden = false;
+  if (ms) meldTimer = setTimeout(() => { m.hidden = true; }, ms);
+}
+
+/* ---------- lijst ---------- */
+function esc(s) { return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+
+function tekstKleur(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+  return (0.299 * r + 0.587 * g + 0.114 * b) > 170 ? '#111' : '#fff';
+}
+
+/* Sorteren: standaard meest gebruikt (per toestel geteld), anders alfabetisch of in volgorde van toevoegen. */
+const SORTERING = 'kaarten-sortering';
+let sortering = localStorage.getItem(SORTERING) || 'gebruik';
+let g = {};
+const opNaam = (a, b) => a.naam.localeCompare(b.naam, 'nl', { sensitivity: 'base' });
+const SORTEER = {
+  gebruik: (a, b) => (g[b.id] || 0) - (g[a.id] || 0) || opNaam(a, b),
+  naam: opNaam,
+  toegevoegd: (a, b) => (a.gemaakt || 0) - (b.gemaakt || 0) || kaarten.indexOf(a) - kaarten.indexOf(b),
+};
+function toonSortering() {
+  document.querySelectorAll('#sorteer button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.sort === sortering)));
+}
+$('sorteer').addEventListener('click', (e) => {
+  const s = e.target.dataset && e.target.dataset.sort;
+  if (!s) return;
+  sortering = s; localStorage.setItem(SORTERING, s); toonSortering(); toonLijst();
+});
+
+function toonLijst() {
+  const z = $('zoek').value.trim().toLowerCase();
+  g = gebruik();
+  toonSortering();
+  const lijst = kaarten
+    .filter((k) => !z || k.naam.toLowerCase().includes(z) || (k.notitie || '').toLowerCase().includes(z))
+    .sort(SORTEER[sortering] || SORTEER.gebruik);
+  const el = $('lijst');
+  if (!kaarten.length) {
+    el.innerHTML = '<div class="leeg">Nog geen kaarten.<br>Tik op <b>＋</b> om je eerste klantenkaart toe te voegen.</div>';
+    return;
+  }
+  if (!lijst.length) { el.innerHTML = '<div class="leeg">Geen kaart gevonden.</div>'; return; }
+  el.innerHTML = lijst.map((k) => {
+    const kleur = k.kleur || '#3b6ea5';
+    const letters = esc(k.naam.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase());
+    const logo = k.logo ? `<span class="logo" style="background-image:url('${k.logo}')"></span>` : `<span class="letters">${letters}</span>`;
+    return `<button class="kaart" data-id="${esc(k.id)}" style="background:${kleur};color:${tekstKleur(kleur)}">${logo}<span class="naam">${esc(k.naam)}</span></button>`;
+  }).join('');
+}
+
+/* ---------- barcode ---------- */
+function codabarTekst(t) { return /^[A-Da-d].*[A-Da-d]$/.test(t) ? t : 'A' + t + 'A'; }
+
+function barcodeSVG(type, nummer, groot) {
+  const opt = { bcid: type, text: type === 'rationalizedCodabar' ? codabarTekst(nummer) : nummer, scale: 3, paddingwidth: 10, paddingheight: 6 };
+  if (!TWEED.has(type)) opt.height = groot ? 28 : 16;
+  if (type === 'pdf417') { opt.columns = 4; opt.rowmult = 3; }
+  return bwipjs.toSVG(opt);
+}
+
+function toonKaart(id) {
+  const k = kaarten.find((x) => x.id === id);
+  if (!k) return;
+  getoond = k;
+  telGebruik(k.id);
+  $('toonnaam').textContent = k.naam;
+  $('toonnotitie').textContent = k.notitie || '';
+  const nr = k.nummer;
+  $('toonnummer').textContent = /^\d+$/.test(nr) && nr.length > 8 ? nr.replace(/(\d{4})(?=\d)/g, '$1 ') : nr;
+  const bc = $('toonbarcode');
+  bc.className = TWEED.has(k.type) ? 'tweed' : '';
+  try { bc.innerHTML = barcodeSVG(k.type, k.nummer, true); }
+  catch (e) { bc.innerHTML = '<p>Barcode kan niet getekend worden: ' + esc(foutTekst(e)) + '</p>'; }
+  $('toon').hidden = false;
+  document.querySelector('meta[name=theme-color]').content = '#ffffff';
+  houdWakker();
+  history.pushState({ laag: 'toon' }, '');
+}
+
+async function houdWakker() {
+  try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch (e) { /* niet erg */ }
+}
+function sluitLagen() {
+  ['toon', 'vorm', 'menu'].forEach((l) => { $(l).hidden = true; });
+  stopScan();
+  document.querySelector('meta[name=theme-color]').content = '#14181f';
+  if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; }
+  toonLijst();
+}
+function terug() { if (history.state && history.state.laag) history.back(); else sluitLagen(); }
+let negeerPop = false;  // na een geslaagde scan: alleen de camera sluiten, niet het formulier
+window.addEventListener('popstate', () => {
+  if (negeerPop) { negeerPop = false; return; }
+  if (!$('scan').hidden) { stopScan(); return; }
+  sluitLagen();
+});
+
+function foutTekst(e) { return String((e && e.message) || e).replace(/^bwipp\.\w+#\d+:\s*/, '').slice(0, 160); }
+
+/* ---------- formulier ---------- */
+function openVorm(k) {
+  bewerk = k || null;
+  $('vormtitel').textContent = k ? 'Kaart wijzigen' : 'Nieuwe kaart';
+  $('v_naam').value = k ? k.naam : '';
+  $('v_nummer').value = k ? k.nummer : '';
+  $('v_type').value = k ? k.type : 'ean13';
+  $('v_notitie').value = k ? (k.notitie || '') : '';
+  vormKleur = k ? k.kleur : KLEUREN[5];
+  vormLogo = k ? (k.logo || '') : '';
+  logoAuto = false; kleurGekozen = !!k; laatsteZoek = k ? k.naam : '';
+  $('vormwis').hidden = !k;
+  tekenKleuren(); tekenLogo(); voorbeeld();
+  $('toon').hidden = true;
+  $('vorm').hidden = false;
+  $('vorm').scrollTop = 0;
+  if (!(history.state && history.state.laag)) history.pushState({ laag: 'vorm' }, '');
+}
+
+function tekenKleuren() {
+  const el = $('kleuren');
+  el.innerHTML = KLEUREN.map((c) => `<button type="button" data-kleur="${c}" class="${c === vormKleur ? 'aan' : ''}" style="background:${c}" aria-label="kleur ${c}"></button>`).join('')
+    + `<input type="color" id="eigenkleur" value="${vormKleur}" aria-label="eigen kleur">`;
+  $('eigenkleur').oninput = (e) => { vormKleur = e.target.value; kleurGekozen = true; tekenKleuren(); };
+}
+$('kleuren').addEventListener('click', (e) => {
+  const c = e.target.dataset && e.target.dataset.kleur;
+  if (c) { vormKleur = c; kleurGekozen = true; tekenKleuren(); }
+});
+function tekenLogo() {
+  $('logoweg').hidden = !vormLogo;
+  $('logotoon').style.backgroundImage = vormLogo ? "url('" + vormLogo + "')" : '';
+}
+
+function voorbeeld() {
+  const el = $('voorbeeld');
+  const nr = $('v_nummer').value.trim();
+  const type = $('v_type').value;
+  el.classList.remove('fout');
+  if (!nr) { el.textContent = 'Voorbeeld van de barcode verschijnt hier.'; return true; }
+  try { el.innerHTML = barcodeSVG(type, nr, false); return true; }
+  catch (e) { el.classList.add('fout'); el.textContent = 'Past niet bij dit type: ' + foutTekst(e); return false; }
+}
+$('v_nummer').addEventListener('input', voorbeeld);
+$('v_type').addEventListener('change', voorbeeld);
+
+async function bewaar() {
+  const kaart = {
+    naam: $('v_naam').value.trim(), nummer: $('v_nummer').value.trim(), type: $('v_type').value,
+    kleur: vormKleur, logo: vormLogo, notitie: $('v_notitie').value.trim(),
+  };
+  if (!kaart.naam) { alert('Geef de kaart een naam.'); $('v_naam').focus(); return; }
+  if (!kaart.nummer) { alert('Vul het nummer in of scan de barcode.'); return; }
+  if (!voorbeeld()) { alert('Dit nummer past niet bij het gekozen type barcode. Kies een ander type.'); return; }
+  $('vormbewaar').disabled = true;
+  try {
+    if (bewerk) await api('/api/kaarten/' + encodeURIComponent(bewerk.id), { method: 'PUT', body: kaart });
+    else await api('/api/kaarten', { method: 'POST', body: kaart });
+    await ververs(true);
+    terug();
+    melding('Bewaard: ' + esc(kaart.naam), 2500);
+  } catch (e) {
+    alert(e instanceof LoginNodig ? 'Je bent afgemeld. Meld opnieuw aan en probeer nog eens.' :
+      e.message === 'offline' ? 'Geen verbinding. Bewaren lukt alleen met internet.' : 'Bewaren mislukt: ' + e.message);
+    return;
+  } finally { $('vormbewaar').disabled = false; }
+}
+
+async function wis() {
+  if (!bewerk || !confirm('Kaart "' + bewerk.naam + '" verwijderen voor iedereen?')) return;
+  try {
+    await api('/api/kaarten/' + encodeURIComponent(bewerk.id), { method: 'DELETE' });
+    await ververs(true);
+    terug();
+  } catch (e) { alert(e.message === 'offline' ? 'Geen verbinding.' : 'Verwijderen mislukt: ' + (e.message || 'aanmelden nodig')); }
+}
+
+/* Logo: verkleinen tot max. 160 px, als PNG of JPEG in de kaart zelf */
+function leesAfbeelding(bestand) {
+  return new Promise((ok, nok) => {
+    const url = URL.createObjectURL(bestand);
+    const img = new Image();
+    img.onload = () => ok({ img, url });
+    img.onerror = () => { URL.revokeObjectURL(url); nok(new Error('geen afbeelding')); };
+    img.src = url;
+  });
+}
+/* Afbeelding -> { logo: data-URL (max. 160 px), kleur: hoofdkleur of null } */
+function maakLogo(img) {
+  const w = img.naturalWidth || img.width || 160, h = img.naturalHeight || img.height || 160;
+  const s = Math.min(160 / Math.max(w, h), 8);  // kleine favicons mogen groeien tot 160 px
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(w * s)); c.height = Math.max(1, Math.round(h * s));
+  const g = c.getContext('2d');
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(img, 0, 0, c.width, c.height);
+  let d = c.toDataURL('image/png');
+  if (d.length > 60000) d = c.toDataURL('image/jpeg', 0.85);
+  return { logo: d, kleur: hoofdkleur(g, c.width, c.height) };
+}
+
+// Meest voorkomende "echte" kleur (geen wit, geen doorzichtig; verzadigde kleuren wegen zwaarder).
+function hoofdkleur(g, w, h) {
+  let px;
+  try { px = g.getImageData(0, 0, w, h).data; } catch (e) { return null; }
+  const bak = new Map();
+  for (let i = 0; i < px.length; i += 4) {
+    const r = px[i], gr = px[i + 1], b = px[i + 2], a = px[i + 3];
+    if (a < 160) continue;
+    const max = Math.max(r, gr, b), min = Math.min(r, gr, b);
+    if (min > 225) continue;  // (bijna) wit
+    const verz = max ? (max - min) / max : 0;
+    const k = (r >> 5) << 6 | (gr >> 5) << 3 | (b >> 5);
+    const x = bak.get(k) || { n: 0, r: 0, g: 0, b: 0 };
+    const gew = 1 + verz * 4;
+    x.n += gew; x.r += r * gew; x.g += gr * gew; x.b += b * gew;
+    bak.set(k, x);
+  }
+  let best = null;
+  for (const x of bak.values()) if (!best || x.n > best.n) best = x;
+  if (!best) return null;
+  const hex = (v) => Math.round(v / best.n).toString(16).padStart(2, '0');
+  return '#' + hex(best.r) + hex(best.g) + hex(best.b);
+}
+
+// Logo van de server vragen (de server haalt het één keer bij de website van de winkel).
+async function haalLogo(naam, domein) {
+  if (LOKAAL) return null;
+  const q = domein ? 'domein=' + encodeURIComponent(domein) : 'naam=' + encodeURIComponent(naam);
+  let r;
+  try { r = await fetch('/api/logo?' + q, { credentials: 'same-origin', redirect: 'manual' }); } catch (e) { return null; }
+  const ct = r.headers.get('content-type') || '';
+  if (!r.ok || !ct.startsWith('image/')) {
+    let d = null; try { d = ct.includes('json') ? await r.json() : null; } catch (e) { /* */ }
+    return { fout: true, domein: d && d.domein };
+  }
+  const url = URL.createObjectURL(await r.blob());
+  try {
+    const img = new Image(); img.src = url; await img.decode();
+    return Object.assign(maakLogo(img), { domein: r.headers.get('X-Domein') });
+  } catch (e) { return { fout: true }; } finally { URL.revokeObjectURL(url); }
+}
+
+let logoAuto = false, kleurGekozen = false, logoTimer = null, laatsteZoek = '';
+async function autoLogo() {
+  const naam = $('v_naam').value.trim();
+  if (naam.length < 2 || naam === laatsteZoek || (vormLogo && !logoAuto)) return;
+  laatsteZoek = naam;
+  const r = await haalLogo(naam);
+  if (!r || r.fout || $('v_naam').value.trim() !== naam || (vormLogo && !logoAuto)) return;
+  vormLogo = r.logo; logoAuto = true;
+  if (r.kleur && !kleurGekozen) vormKleur = r.kleur;
+  tekenKleuren(); tekenLogo();
+}
+$('v_naam').addEventListener('input', () => { clearTimeout(logoTimer); logoTimer = setTimeout(autoLogo, 700); });
+$('v_naam').addEventListener('change', autoLogo);
+
+$('logozoek').onclick = async () => {
+  const naam = $('v_naam').value.trim();
+  const gok = naam ? naam.toLowerCase().normalize('NFKD').replace(/[^a-z0-9.-]/g, '') + (naam.includes('.') ? '' : '.be') : '';
+  const domein = prompt('Website van de winkel (bv. colruyt.be):', gok);
+  if (!domein) return;
+  $('logozoek').disabled = true;
+  const r = await haalLogo(naam, domein.trim());
+  $('logozoek').disabled = false;
+  if (!r || r.fout) { alert('Geen logo gevonden op ' + domein + '. Kies eventueel zelf een afbeelding.'); return; }
+  vormLogo = r.logo; logoAuto = true;
+  if (r.kleur && !kleurGekozen) vormKleur = r.kleur;
+  tekenKleuren(); tekenLogo();
+};
+$('logoknop').onclick = () => $('logobestand').click();
+$('logoweg').onclick = () => { vormLogo = ''; logoAuto = false; laatsteZoek = $('v_naam').value.trim(); tekenLogo(); };
+$('logobestand').onchange = async (e) => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  try {
+    const { img, url } = await leesAfbeelding(f);
+    const r = maakLogo(img);
+    URL.revokeObjectURL(url);
+    vormLogo = r.logo; logoAuto = false;
+    if (r.kleur && !kleurGekozen) vormKleur = r.kleur;
+    tekenKleuren(); tekenLogo();
+  } catch (err) { alert('Deze afbeelding kan niet gelezen worden.'); }
+};
+
+// Menu: logo's zoeken voor alle kaarten zonder logo (handig na de import uit Klarna).
+async function logosVoorAlle() {
+  const zonder = kaarten.filter((k) => !k.logo);
+  if (!zonder.length) { alert('Alle kaarten hebben al een logo.'); return; }
+  const kleurOok = confirm(zonder.length + ' kaarten zonder logo.\n\nOK = logo zoeken én de kleur aanpassen aan het logo\nAnnuleren = alleen het logo');
+  let ok = 0; const niet = [];
+  for (const [i, k] of zonder.entries()) {
+    $('m_status').textContent = 'Logo zoeken ' + (i + 1) + '/' + zonder.length + ': ' + k.naam + '…';
+    const r = await haalLogo(k.naam);
+    if (!r || r.fout) { niet.push(k.naam); continue; }
+    const nieuw = Object.assign({}, k, { logo: r.logo });
+    if (kleurOok && r.kleur) nieuw.kleur = r.kleur;
+    try { await api('/api/kaarten/' + encodeURIComponent(k.id), { method: 'PUT', body: nieuw }); ok++; }
+    catch (e) { niet.push(k.naam); }
+  }
+  await ververs(true);
+  $('m_status').textContent = ok + ' logo\'s toegevoegd.';
+  alert(ok + ' logo\'s toegevoegd.' + (niet.length ? '\n\nNiet gevonden (zelf kiezen via Wijzig → Logo):\n' + niet.join(', ') : ''));
+}
+
+/* ---------- scannen ---------- */
+let stroom = null, lus = null, zxLezer = null;
+
+function laadZxing() {
+  if (window.ZXing) return Promise.resolve();
+  return new Promise((ok, nok) => {
+    const s = document.createElement('script');
+    s.src = 'lib/zxing.min.js'; s.onload = ok; s.onerror = () => nok(new Error('scanbibliotheek niet geladen'));
+    document.head.appendChild(s);
+  });
+}
+
+async function detector() {
+  if (!('BarcodeDetector' in window)) return null;
+  try {
+    const f = (await BarcodeDetector.getSupportedFormats()).filter((x) => FORMAAT[x]);
+    return f.length ? new BarcodeDetector({ formats: f }) : null;
+  } catch (e) { return null; }
+}
+
+function zxHints() {
+  const h = new Map();
+  h.set(ZXing.DecodeHintType.TRY_HARDER, true);
+  return h;
+}
+
+function gevonden(tekst, formaat) {
+  let type = FORMAAT[formaat] || 'code128';
+  if (type === 'itf') type = tekst.length === 14 ? 'itf14' : 'interleaved2of5';
+  if (type === 'upca' && tekst.length === 12) { type = 'ean13'; tekst = '0' + tekst; }
+  $('v_nummer').value = tekst;
+  $('v_type').value = type;
+  voorbeeld();
+  if (navigator.vibrate) navigator.vibrate(80);
+  melding('Gescand: ' + esc(tekst) + ' (' + esc(type) + ')' + ($('v_naam').value ? '' : '. Geef de kaart nog een naam.'), 3500);
+  if (!$('v_naam').value) setTimeout(() => $('v_naam').focus(), 300);
+}
+
+async function startScan() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { alert('Deze browser kan de camera niet gebruiken. Kies "Uit screenshot" of typ het nummer.'); return; }
+  $('scan').hidden = false;
+  $('scantekst').textContent = 'Camera starten…';
+  history.pushState({ laag: 'scan' }, '');
+  try {
+    stroom = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } } });
+  } catch (e) {
+    $('scantekst').textContent = 'Geen toegang tot de camera. Sta de camera toe in de browserinstellingen.';
+    return;
+  }
+  const v = $('video');
+  v.srcObject = stroom;
+  try { await v.play(); } catch (e) { /* iOS start soms pas na tik */ }
+  $('scantekst').textContent = 'Richt de camera op de barcode';
+  const det = await detector();
+  if (det) {
+    const stap = async () => {
+      if (!stroom) return;
+      try {
+        const r = await det.detect(v);
+        if (r.length) { const b = r[0]; stopScan(true); gevonden(b.rawValue, b.format); return; }
+      } catch (e) { /* volgende beeld */ }
+      lus = setTimeout(stap, 120);
+    };
+    stap();
+  } else {
+    try {
+      await laadZxing();
+      zxLezer = new ZXing.BrowserMultiFormatReader(zxHints(), 150);
+      zxLezer.decodeFromStream(stroom, v, (res) => {
+        if (res && stroom) {
+          const f = ZXing.BarcodeFormat[res.getBarcodeFormat()].toLowerCase();
+          const t = res.getText();
+          stopScan(true); gevonden(t, f);
+        }
+      });
+    } catch (e) { $('scantekst').textContent = 'Scannen lukt niet: ' + e.message; }
+  }
+}
+
+function stopScan(gelukt) {
+  clearTimeout(lus); lus = null;
+  if (zxLezer) { try { zxLezer.reset(); } catch (e) { /* */ } zxLezer = null; }
+  if (stroom) { stroom.getTracks().forEach((t) => t.stop()); stroom = null; }
+  if (!$('scan').hidden) {
+    $('scan').hidden = true;
+    if (gelukt && history.state && history.state.laag === 'scan') { negeerPop = true; history.back(); }
+  }
+}
+
+async function scanAfbeelding(bestand) {
+  try {
+    const { img, url } = await leesAfbeelding(bestand);
+    let res = null;
+    const det = await detector();
+    if (det) {
+      const r = await det.detect(img).catch(() => []);
+      if (r.length) res = { t: r[0].rawValue, f: r[0].format };
+    }
+    if (!res) {
+      await laadZxing();
+      const lezer = new ZXing.BrowserMultiFormatReader(zxHints());
+      try {
+        const r = await lezer.decodeFromImageUrl(url);
+        res = { t: r.getText(), f: ZXing.BarcodeFormat[r.getBarcodeFormat()].toLowerCase() };
+      } catch (e) { /* niets gevonden */ }
+    }
+    URL.revokeObjectURL(url);
+    if (res) gevonden(res.t, res.f);
+    else alert('Geen barcode gevonden in deze afbeelding. Snij de screenshot bij of typ het nummer over.');
+  } catch (e) { alert('Deze afbeelding kan niet gelezen worden.'); }
+}
+
+/* ---------- export / import ---------- */
+async function exporteer() {
+  let data = { formaat: 'kaert/1', kaarten };
+  try { data = await api('/api/export'); } catch (e) { /* offline: de lokale kopie */ }
+  const blob = new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'kaarten-' + new Date().toISOString().slice(0, 10) + '.json';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+
+async function importeer(bestand) {
+  let d;
+  try { d = JSON.parse(await bestand.text()); } catch (e) { alert('Dit is geen geldig JSON-bestand.'); return; }
+  const lijst = Array.isArray(d) ? d : d.kaarten;
+  if (!Array.isArray(lijst)) { alert('Geen lijst met kaarten gevonden in dit bestand.'); return; }
+  const vervang = kaarten.length && confirm(lijst.length + ' kaarten gevonden.\n\nOK = de huidige ' + kaarten.length + ' kaarten VERVANGEN\nAnnuleren = toevoegen (dubbele worden overgeslagen)');
+  try {
+    const r = await api('/api/import', { method: 'POST', body: { kaarten: lijst, modus: vervang ? 'vervangen' : 'toevoegen' } });
+    await ververs(true);
+    alert(r.toegevoegd + ' toegevoegd, ' + r.overgeslagen + ' dubbel overgeslagen.' + (r.fouten.length ? '\n\nNiet ingelezen:\n' + r.fouten.slice(0, 10).join('\n') : ''));
+  } catch (e) { alert(e.message === 'offline' ? 'Geen verbinding.' : 'Importeren mislukt: ' + (e.message || 'aanmelden nodig')); }
+}
+
+/* ---------- knoppen ---------- */
+$('lijst').addEventListener('click', (e) => { const b = e.target.closest('.kaart'); if (b) toonKaart(b.dataset.id); });
+$('zoek').addEventListener('input', toonLijst);
+$('nieuw').onclick = () => openVorm(null);
+$('toonsluit').onclick = terug;
+$('toonwijzig').onclick = () => openVorm(getoond);
+$('toonnummer').onclick = () => { if (navigator.clipboard && getoond) navigator.clipboard.writeText(getoond.nummer).then(() => melding('Nummer gekopieerd', 1500)).catch(() => {}); };
+$('vormsluit').onclick = terug;
+$('vormbewaar').onclick = bewaar;
+$('vormwis').onclick = wis;
+$('scanknop').onclick = startScan;
+$('scansluit').onclick = () => terug();
+$('fotoknop').onclick = () => $('fotobestand').click();
+$('fotobestand').onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) scanAfbeelding(f); };
+$('menuknop').onclick = () => {
+  $('m_status').textContent = (LOKAAL ? 'Alleen op dit toestel' : online ? 'Verbonden' : 'Offline') + ' · ' + kaarten.length + ' kaarten' + (ik ? ' · aangemeld als ' + ik : '');
+  $('menu').hidden = false; history.pushState({ laag: 'menu' }, '');
+};
+$('menusluit').onclick = terug;
+$('m_export').onclick = exporteer;
+$('m_import').onclick = () => $('importbestand').click();
+$('importbestand').onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) importeer(f); };
+$('m_ververs').onclick = () => ververs(false);
+$('m_logos').onclick = logosVoorAlle;
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') { ververs(true); if (!$('toon').hidden) houdWakker(); }
+});
+
+/* ---------- horloge koppelen (alleen servermodus) ---------- */
+async function toonHorloges() {
+  const el = $('h_lijst');
+  try {
+    const d = await api('/api/wear/horloges');
+    el.innerHTML = d.horloges.length ? d.horloges.map((h) => `<li>${esc(h.naam)} <span class="klein">(${esc(h.door)}, ${h.laatst ? 'laatst ' + new Date(h.laatst * 1000).toLocaleDateString('nl-BE') : 'nog niet gebruikt'})</span> <button class="tekstknop" data-weg="${esc(h.id)}">Intrekken</button></li>`).join('') : '<li class="klein">Nog geen horloges gekoppeld.</li>';
+  } catch (e) { el.innerHTML = '<li class="klein">Niet beschikbaar (offline?).</li>'; }
+}
+async function koppelHorloge() {
+  const code = $('h_code').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const naam = $('h_naam').value.trim() || 'Horloge';
+  if (code.length !== 6) { alert('De code op het horloge heeft 6 tekens.'); return; }
+  try {
+    await api('/api/wear/bevestig', { method: 'POST', body: { code, naam } });
+    $('h_code').value = ''; melding('Horloge gekoppeld. Het haalt nu de kaarten op.', 4000); toonHorloges();
+  } catch (e) { alert(e instanceof LoginNodig ? 'Meld je opnieuw aan.' : 'Koppelen mislukt: ' + e.message); }
+}
+$('h_koppel').onclick = koppelHorloge;
+$('h_lijst').addEventListener('click', async (e) => {
+  const id = e.target.dataset && e.target.dataset.weg;
+  if (!id || !confirm('Dit horloge loskoppelen? Het kan de kaarten dan niet meer bijwerken.')) return;
+  try { await api('/api/wear/horloges/' + encodeURIComponent(id), { method: 'DELETE' }); toonHorloges(); }
+  catch (err) { alert('Mislukt: ' + err.message); }
+});
+$('h_details').addEventListener('toggle', () => { if ($('h_details').open) toonHorloges(); });
+
+/* ---------- start ---------- */
+document.title = CONFIG.titel;
+$('titel').textContent = CONFIG.titel;
+document.body.classList.toggle('lokaal', LOKAAL);
+if (LOKAAL && navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+laadCache();
+toonLijst();
+ververs(true);
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
