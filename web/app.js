@@ -4,6 +4,8 @@
 
 const CONFIG = Object.assign({ modus: 'lokaal', loginUrl: '', titel: 'Kaert' }, window.KAERT || {});
 const LOKAAL = CONFIG.modus !== 'server';
+/** In de Android-app (map android/gsm) bestaat window.KaertApp: helderheid, scherm aan, bestand bewaren. */
+const APP = window.KaertApp || null;
 
 const $ = (id) => document.getElementById(id);
 const CACHE = 'kaarten-cache';
@@ -215,17 +217,36 @@ function toonKaart(id) {
   try { bc.innerHTML = barcodeSVG(k.type, k.nummer, true); }
   catch (e) { bc.innerHTML = '<p>Barcode kan niet getekend worden: ' + esc(foutTekst(e)) + '</p>'; }
   $('toon').hidden = false;
+  $('toonhelder').hidden = !APP;
+  $('toontip').hidden = !!APP;
+  zetHelder(false);
   document.querySelector('meta[name=theme-color]').content = '#ffffff';
   houdWakker();
   history.pushState({ laag: 'toon' }, '');
 }
 
 async function houdWakker() {
+  if (APP) { try { APP.schermAan(true); } catch (e) { /* */ } return; }
   try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch (e) { /* niet erg */ }
 }
+
+/* Helderheid: alleen de app kan dat. Gaat terug bij sluiten, terug naar de lijst of de app verlaten. */
+let helder = false;
+function zetHelder(aan) {
+  helder = !!(aan && APP);
+  if (APP) { try { APP.helder(helder); } catch (e) { /* */ } }
+  const b = $('toonhelder');
+  b.textContent = helder ? '🔅 Normale helderheid' : '☀️ Helderste stand';
+  b.classList.toggle('aan', helder);
+}
+window.kaertHelderUit = () => zetHelder(false);   // roept de app aan bij het verlaten
+
 function sluitLagen() {
-  ['toon', 'vorm', 'menu'].forEach((l) => { $(l).hidden = true; });
+  ['toon', 'vorm', 'menu', 'deel'].forEach((l) => { $(l).hidden = true; });
   stopScan();
+  stopDeelQr();
+  zetHelder(false);
+  if (APP) { try { APP.schermAan(false); } catch (e) { /* */ } }
   document.querySelector('meta[name=theme-color]').content = '#14181f';
   if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; }
   toonLijst();
@@ -447,6 +468,13 @@ async function logosVoorAlle() {
 
 /* ---------- scannen ---------- */
 let stroom = null, lus = null, zxLezer = null;
+let opVondst = null;   // null = formulier invullen; anders functie(tekst, formaat) -> 'verder' om door te scannen
+
+function vondst(tekst, formaat) {
+  if (!stroom) return;
+  if (!opVondst) { stopScan(true); gevonden(tekst, formaat); return; }
+  if (opVondst(tekst, formaat) !== 'verder') stopScan(true);
+}
 
 function laadZxing() {
   if (window.ZXing) return Promise.resolve();
@@ -483,7 +511,8 @@ function gevonden(tekst, formaat) {
   if (!$('v_naam').value) setTimeout(() => $('v_naam').focus(), 300);
 }
 
-async function startScan() {
+async function startScan(cb) {
+  opVondst = typeof cb === 'function' ? cb : null;
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { alert('Deze browser kan de camera niet gebruiken. Kies "Uit screenshot" of typ het nummer.'); return; }
   $('scan').hidden = false;
   $('scantekst').textContent = 'Camera starten…';
@@ -497,14 +526,14 @@ async function startScan() {
   const v = $('video');
   v.srcObject = stroom;
   try { await v.play(); } catch (e) { /* iOS start soms pas na tik */ }
-  $('scantekst').textContent = 'Richt de camera op de barcode';
+  $('scantekst').textContent = opVondst ? 'Richt de camera op de QR-code van de andere gsm' : 'Richt de camera op de barcode';
   const det = await detector();
   if (det) {
     const stap = async () => {
       if (!stroom) return;
       try {
         const r = await det.detect(v);
-        if (r.length) { const b = r[0]; stopScan(true); gevonden(b.rawValue, b.format); return; }
+        if (r.length) { vondst(r[0].rawValue, r[0].format); if (!stroom) return; }
       } catch (e) { /* volgende beeld */ }
       lus = setTimeout(stap, 120);
     };
@@ -515,9 +544,7 @@ async function startScan() {
       zxLezer = new ZXing.BrowserMultiFormatReader(zxHints(), 150);
       zxLezer.decodeFromStream(stroom, v, (res) => {
         if (res && stroom) {
-          const f = ZXing.BarcodeFormat[res.getBarcodeFormat()].toLowerCase();
-          const t = res.getText();
-          stopScan(true); gevonden(t, f);
+          vondst(res.getText(), ZXing.BarcodeFormat[res.getBarcodeFormat()].toLowerCase());
         }
       });
     } catch (e) { $('scantekst').textContent = 'Scannen lukt niet: ' + e.message; }
@@ -561,10 +588,12 @@ async function scanAfbeelding(bestand) {
 async function exporteer() {
   let data = { formaat: 'kaert/1', kaarten };
   try { data = await api('/api/export'); } catch (e) { /* offline: de lokale kopie */ }
+  const naam = 'kaarten-' + new Date().toISOString().slice(0, 10) + '.json';
+  if (APP) { APP.bewaar(JSON.stringify(data, null, 1), naam); return; }
   const blob = new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = 'kaarten-' + new Date().toISOString().slice(0, 10) + '.json';
+  a.download = naam;
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
@@ -592,12 +621,13 @@ $('toonnummer').onclick = () => { if (navigator.clipboard && getoond) navigator.
 $('vormsluit').onclick = terug;
 $('vormbewaar').onclick = bewaar;
 $('vormwis').onclick = wis;
-$('scanknop').onclick = startScan;
+$('scanknop').onclick = () => startScan();
+$('toonhelder').onclick = () => zetHelder(!helder);
 $('scansluit').onclick = () => terug();
 $('fotoknop').onclick = () => $('fotobestand').click();
 $('fotobestand').onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) scanAfbeelding(f); };
 $('menuknop').onclick = () => {
-  $('m_status').textContent = (LOKAAL ? 'Alleen op dit toestel' : online ? 'Verbonden' : 'Offline') + ' · ' + kaarten.length + ' kaarten' + (ik ? ' · aangemeld als ' + ik : '');
+  $('m_status').textContent = (LOKAAL ? 'Alleen op dit toestel' : online ? 'Verbonden' : 'Offline') + ' · ' + kaarten.length + (kaarten.length === 1 ? ' kaart' : ' kaarten') + (ik ? ' · aangemeld als ' + ik : '');
   $('menu').hidden = false; history.pushState({ laag: 'menu' }, '');
 };
 $('menusluit').onclick = terug;
@@ -608,7 +638,147 @@ $('m_ververs').onclick = () => ververs(false);
 $('m_logos').onclick = logosVoorAlle;
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') { ververs(true); if (!$('toon').hidden) houdWakker(); }
+  else zetHelder(false);
 });
+
+/* ---------- kaarten delen: QR-code van gsm naar gsm, niets over het internet ----------
+   Formaat per QR: KAERT1:<id>:<deel>/<aantal>:<z|j>:<base64url>
+   (z = deflate-raw, j = gewone JSON) van [[naam, nummer, type, kleur, notitie], ...]. Logo's gaan niet mee. */
+const DEEL_STUK = 900;
+const deelSleutel = (k) => k.type + '|' + String(k.nummer).trim();
+let deelDelen = [], deelI = 0, deelTimer = null, ontvang = null, ontvangen = [];
+
+function b64url(bytes) {
+  let s = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+function vanB64url(t) {
+  const s = atob(t.replace(/-/g, '+').replace(/_/g, '/'));
+  const b = new Uint8Array(s.length);
+  for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i);
+  return b;
+}
+async function stroomOm(bytes, stream) { return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer()); }
+
+async function inpakken(lijst) {
+  const ruw = new TextEncoder().encode(JSON.stringify(lijst.map((k) => [k.naam, k.nummer, k.type, k.kleur, k.notitie || ''])));
+  let data = ruw, z = 'j';
+  if ('CompressionStream' in window) { try { data = await stroomOm(ruw, new CompressionStream('deflate-raw')); z = 'z'; } catch (e) { /* zonder */ } }
+  const t = b64url(data);
+  const n = Math.max(1, Math.ceil(t.length / DEEL_STUK));
+  const id = Math.random().toString(36).slice(2, 6);
+  return Array.from({ length: n }, (_, i) => `KAERT1:${id}:${i + 1}/${n}:${z}:${t.slice(i * DEEL_STUK, (i + 1) * DEEL_STUK)}`);
+}
+async function uitpakken(z, t) {
+  let b = vanB64url(t);
+  if (z === 'z') b = await stroomOm(b, new DecompressionStream('deflate-raw'));
+  const l = JSON.parse(new TextDecoder().decode(b));
+  if (!Array.isArray(l)) throw new Error('geen lijst');
+  return l.slice(0, 500).map((x) => ({
+    naam: String(x[0] || '').slice(0, 60), nummer: String(x[1] || ''), type: TYPES.includes(x[2]) ? x[2] : 'code128',
+    kleur: /^#[0-9a-f]{6}$/i.test(x[3] || '') ? x[3] : '#3b6ea5', notitie: String(x[4] || '').slice(0, 500),
+  })).filter((k) => k.naam && k.nummer);
+}
+
+function deelStap(stap) { ['d_start', 'd_kies', 'd_qr', 'd_ontvangen'].forEach((x) => { $(x).hidden = x !== stap; }); }
+function openDelen() {
+  const vanuitMenu = history.state && history.state.laag === 'menu';
+  sluitLagen();
+  $('deel').hidden = false; deelStap('d_start');
+  if (vanuitMenu) history.replaceState({ laag: 'deel' }, ''); else history.pushState({ laag: 'deel' }, '');
+}
+function stip(kleur) { return `<span class="stip" style="background:${esc(kleur)}"></span>`; }
+
+function kiesTeDelen(voorkeur) {
+  stopDeelQr(); zetHelder(false);
+  const kies = voorkeur ? new Set(voorkeur.map((k) => k.id)) : null;
+  $('d_kieslijst').innerHTML = kaarten.slice().sort(opNaam).map((k) => `<li><label><input type="checkbox" value="${esc(k.id)}"${!kies || kies.has(k.id) ? ' checked' : ''}>${stip(k.kleur)}<span class="wat">${esc(k.naam)}<span class="sub">${esc(k.nummer)}</span></span></label></li>`).join('')
+    || '<li class="klein">Je hebt nog geen kaarten om te delen.</li>';
+  deelStap('d_kies');
+}
+async function toonDeelQr() {
+  const ids = new Set([...$('d_kieslijst').querySelectorAll('input:checked')].map((x) => x.value));
+  const lijst = kaarten.filter((k) => ids.has(k.id));
+  if (!lijst.length) { alert('Kies minstens één kaart.'); return; }
+  deelDelen = await inpakken(lijst); deelI = 0;
+  deelStap('d_qr');
+  zetHelder(true);   // in de app: scherm fel, dan scant de andere gsm makkelijker
+  const teken = () => {
+    $('d_qrtekst').textContent = lijst.length + (lijst.length === 1 ? ' kaart' : ' kaarten') + (deelDelen.length > 1 ? ` · code ${deelI + 1} van ${deelDelen.length} (wisselt vanzelf)` : '');
+    $('d_qrbeeld').innerHTML = bwipjs.toSVG({ bcid: 'qrcode', text: deelDelen[deelI], eclevel: 'L', scale: 4, paddingwidth: 2, paddingheight: 2 });
+  };
+  teken();
+  if (deelDelen.length > 1) deelTimer = setInterval(() => { deelI = (deelI + 1) % deelDelen.length; teken(); }, 1600);
+}
+function stopDeelQr() { clearInterval(deelTimer); deelTimer = null; }
+
+function ontvangScan() {
+  ontvang = null;
+  startScan((tekst) => {
+    const m = /^KAERT1:([a-z0-9]+):(\d+)\/(\d+):([zj]):([A-Za-z0-9_-]*)$/.exec(String(tekst).trim());
+    if (!m) { $('scantekst').textContent = 'Dit is geen deelcode van Kaert. Richt op de QR-code van de andere gsm.'; return 'verder'; }
+    const [, id, i, n, z, stuk] = m;
+    if (!ontvang || ontvang.id !== id) ontvang = { id, n: +n, z, stukken: new Map() };
+    if (ontvang.stukken.has(+i)) return 'verder';   // dit stuk al gelezen
+    ontvang.stukken.set(+i, stuk);
+    if (navigator.vibrate) navigator.vibrate(40);
+    if (ontvang.stukken.size < ontvang.n) { $('scantekst').textContent = `Code ${ontvang.stukken.size} van ${ontvang.n} gelezen. Blijf richten…`; return 'verder'; }
+    const t = Array.from({ length: ontvang.n }, (_, k) => ontvang.stukken.get(k + 1)).join('');
+    uitpakken(ontvang.z, t).then(toonOntvangen).catch(() => alert('De code kon niet gelezen worden. Probeer opnieuw.'));
+    return 'klaar';
+  });
+}
+
+function toonOntvangen(lijst) {
+  ontvangen = lijst;
+  const mijn = new Set(kaarten.map(deelSleutel));
+  const mijnNamen = new Set(kaarten.map((k) => k.naam.trim().toLowerCase()));
+  let nieuw = 0, heb = 0, ander = 0;
+  const status = (k) => (mijn.has(deelSleutel(k)) ? 'heb' : mijnNamen.has(k.naam.trim().toLowerCase()) ? 'ander' : 'nieuw');
+  const volgorde = { nieuw: 0, ander: 1, heb: 2 };
+  const rijen = lijst.map((k, i) => ({ k, i, st: status(k) })).sort((x, y) => volgorde[x.st] - volgorde[y.st] || opNaam(x.k, y.k));
+  $('d_ontvlijst').innerHTML = rijen.map(({ k, i, st }) => {
+    if (st === 'heb') heb++; else if (st === 'ander') ander++; else nieuw++;
+    const etiket = { nieuw: 'Nieuw', heb: 'Heb je al', ander: 'Ander nummer' }[st];
+    return `<li><label class="${st}"><input type="checkbox" value="${i}"${st === 'nieuw' ? ' checked' : ''}${st === 'heb' ? ' disabled' : ''}>${stip(k.kleur)}<span class="wat">${esc(k.naam)}<span class="sub">${esc(k.nummer)}${st === 'ander' ? ' · jij hebt een andere ' + esc(k.naam) + '-kaart' : ''}</span></span><span class="etiket ${st}">${etiket}</span></label></li>`;
+  }).join('');
+  $('d_samenvatting').innerHTML = `<b>${lijst.length} ${lijst.length === 1 ? 'kaart' : 'kaarten'} ontvangen:</b> ${nieuw} nieuw, ${heb} heb je al${ander ? ', ' + ander + ' met een ander nummer (bv. de kaart van iemand anders)' : ''}.`;
+  // Wat de ander nog niet heeft (volgens wat die deelde)
+  const hun = new Set(lijst.map(deelSleutel));
+  const ontbreekt = kaarten.filter((k) => !hun.has(deelSleutel(k)));
+  const b = $('d_terugdelen');
+  b.hidden = !ontbreekt.length;
+  b.textContent = `📤 Jij hebt ${ontbreekt.length} ${ontbreekt.length === 1 ? 'kaart' : 'kaarten'} die niet bij hen staan: deel terug`;
+  b.onclick = () => kiesTeDelen(ontbreekt);
+  werkToevoegKnop();
+  deelStap('d_ontvangen');
+}
+function werkToevoegKnop() {
+  const n = $('d_ontvlijst').querySelectorAll('input:checked').length;
+  $('d_voegtoe').textContent = n ? `Voeg ${n} ${n === 1 ? 'kaart' : 'kaarten'} toe` : 'Niets gekozen';
+  $('d_voegtoe').disabled = !n;
+}
+async function voegOntvangenToe() {
+  const gekozen = [...$('d_ontvlijst').querySelectorAll('input:checked')].map((x) => ontvangen[+x.value]);
+  if (!gekozen.length) return;
+  try {
+    const r = await api('/api/import', { method: 'POST', body: { kaarten: gekozen, modus: 'toevoegen' } });
+    await ververs(true);
+    terug();
+    melding(r.toegevoegd + (r.toegevoegd === 1 ? ' kaart' : ' kaarten') + ' toegevoegd.', 3500);
+  } catch (e) { alert(e instanceof LoginNodig ? 'Meld je opnieuw aan.' : 'Toevoegen mislukt: ' + e.message); }
+}
+
+$('m_deel').onclick = openDelen;
+$('deelsluit').onclick = terug;
+$('d_toon').onclick = () => kiesTeDelen(null);
+$('d_scan').onclick = ontvangScan;
+$('d_alles').onclick = () => $('d_kieslijst').querySelectorAll('input').forEach((x) => { x.checked = true; });
+$('d_niets').onclick = () => $('d_kieslijst').querySelectorAll('input').forEach((x) => { x.checked = false; });
+$('d_maakqr').onclick = toonDeelQr;
+$('d_ontvlijst').addEventListener('change', werkToevoegKnop);
+$('d_voegtoe').onclick = voegOntvangenToe;
 
 /* ---------- horloge koppelen (alleen servermodus) ---------- */
 async function toonHorloges() {
@@ -644,4 +814,4 @@ if (LOKAAL && navigator.storage && navigator.storage.persist) navigator.storage.
 laadCache();
 toonLijst();
 ververs(true);
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator && !APP) navigator.serviceWorker.register('sw.js').catch(() => {});

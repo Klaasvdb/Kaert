@@ -103,7 +103,8 @@ details summary { min-height: 44px; display: flex; align-items: center; font-wei
 #toonnotitie { color: #555; text-align: center; margin: 4px 0; }
 #toontip { color: #888; font-size: .85rem; margin: 6px 0 12px; }
 
-/* Camera */
+/* Camera (boven elke andere laag, ook boven "Kaarten delen") */
+#scan { z-index: 30; }
 .zwart { background: #000; }
 #video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .kader { position: absolute; left: 8%; right: 8%; top: 30%; height: 30%; border: 3px solid rgba(255,255,255,.85); border-radius: 16px; box-shadow: 0 0 0 9999px rgba(0,0,0,.35); }
@@ -124,3 +125,24 @@ body:not(.lokaal) .alleenlokaal { display: none !important; }
   color: var(--zacht); font-size: .92rem; white-space: nowrap; padding: 0 12px;
 }
 #sorteer button[aria-checked="true"] { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+
+/* Helderheid (alleen in de Android-app) */
+.helderknop { margin: 0 0 12px; background: #e8ebf0; color: #111; }
+.helderknop.aan { background: #ffd54a; }
+
+/* Delen */
+.stap { display: flex; flex-direction: column; gap: 14px; }
+.stap[hidden] { display: none; }
+.midden { text-align: center; }
+.kieslijst { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+.kieslijst label { flex-direction: row; align-items: center; gap: 12px; min-height: 56px; padding: 8px 12px; border-radius: 12px; background: var(--vlak); color: var(--tekst); font-size: 1.05rem; }
+.kieslijst input[type=checkbox] { width: 24px; height: 24px; min-height: 0; flex: none; accent-color: var(--accent); }
+.kieslijst .stip { width: 28px; height: 28px; border-radius: 8px; flex: none; }
+.kieslijst .wat { flex: 1; display: flex; flex-direction: column; }
+.kieslijst .sub { color: var(--zacht); font-size: .85rem; }
+.kieslijst .heb { opacity: .55; }
+.etiket { font-size: .78rem; font-weight: 700; padding: 3px 8px; border-radius: 10px; background: #2f3846; color: var(--zacht); white-space: nowrap; }
+.etiket.nieuw { background: #1e6b34; color: #fff; }
+.etiket.ander { background: #6b4e12; color: #ffe3a3; }
+.qrbeeld { background: #fff; border-radius: 16px; padding: 14px; display: flex; justify-content: center; }
+.qrbeeld svg { width: min(86vw, 420px); height: auto; }

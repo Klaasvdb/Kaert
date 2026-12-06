@@ -39,6 +39,7 @@
   <div id="toonnummer" title="Tik om te kopiëren"></div>
   <div id="toonnotitie"></div>
   <div id="toontip">Zet je scherm op de helderste stand.</div>
+  <button id="toonhelder" class="knop grijs helderknop" hidden>☀️ Helderste stand</button>
   <button id="toonsluit" class="grote knop donker">Sluiten</button>
 </section>
 
@@ -108,8 +109,9 @@
     <button id="menusluit" class="tekstknop">Klaar</button>
   </div>
   <div class="vormlijf">
-    <button id="m_export" class="grote knop">⬇️ Exporteer (JSON)</button>
-    <button id="m_import" class="grote knop grijs">⬆️ Importeer (JSON)</button>
+    <button id="m_deel" class="grote knop">🤝 Kaarten delen met je gezin</button>
+    <button id="m_export" class="grote knop grijs">⬇️ Exporteer (back-up)</button>
+    <button id="m_import" class="grote knop grijs">⬆️ Importeer (back-up)</button>
     <input id="importbestand" type="file" accept="application/json,.json" hidden>
     <button id="m_logos" class="grote knop grijs alleenserver">🏷️ Logo's zoeken voor kaarten zonder logo</button>
     <button id="m_ververs" class="grote knop grijs alleenserver">🔄 Ververs van de server</button>
@@ -133,6 +135,38 @@
       </ol>
     </details>
     <p class="klein">Barcodes worden op je toestel getekend (bwip-js, MIT) en gescand met de camera (ZXing, Apache-2.0). Geen trackers. <span class="alleenserver">Logo's haalt je eigen server één keer op bij de website van de winkel.</span> <a href="https://github.com/Klaasvdb/Kaert">Broncode</a></p>
+  </div>
+</section>
+
+<!-- Kaarten delen (QR, van gsm naar gsm) -->
+<section id="deel" class="laag" hidden>
+  <div class="laagkop">
+    <span></span><h2>Kaarten delen</h2>
+    <button id="deelsluit" class="tekstknop">Klaar</button>
+  </div>
+  <div class="vormlijf">
+    <div id="d_start" class="stap">
+      <p class="klein">Delen gaat van gsm naar gsm met een QR-code op het scherm. <b>Er gaat niets over het internet.</b> De ene toont, de andere scant. Toon de code alleen aan wie je vertrouwt.</p>
+      <button id="d_toon" class="grote knop">📤 Mijn kaarten tonen</button>
+      <button id="d_scan" class="grote knop grijs">📥 Kaarten ontvangen (scannen)</button>
+    </div>
+    <div id="d_kies" class="stap" hidden>
+      <p>Welke kaarten wil je delen?</p>
+      <div class="rij2"><button id="d_alles" class="knop grijs">Alles</button><button id="d_niets" class="knop grijs">Niets</button></div>
+      <ul id="d_kieslijst" class="kieslijst"></ul>
+      <button id="d_maakqr" class="grote knop">Toon QR-code</button>
+    </div>
+    <div id="d_qr" class="stap" hidden>
+      <p id="d_qrtekst" class="midden"></p>
+      <div id="d_qrbeeld" class="qrbeeld"></div>
+      <p class="klein midden">De andere opent Kaert → ☰ → Kaarten delen → <b>Kaarten ontvangen</b> en richt de camera hierop.</p>
+    </div>
+    <div id="d_ontvangen" class="stap" hidden>
+      <p id="d_samenvatting"></p>
+      <ul id="d_ontvlijst" class="kieslijst"></ul>
+      <button id="d_voegtoe" class="grote knop">Toevoegen</button>
+      <button id="d_terugdelen" class="grote knop grijs" hidden></button>
+    </div>
   </div>
 </section>
 

@@ -70,17 +70,37 @@ import java.text.DateFormat
 import java.util.Date
 
 class MainActivity : ComponentActivity() {
+    /** Kaart die de tegel vroeg te openen (extra [KAART]). */
+    private val teOpenen = mutableStateOf<String?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val opslag = Opslag(this)
-        setContent { MaterialTheme { App(opslag) } }
+        if (savedInstanceState == null) teOpenen.value = intent?.getStringExtra(KAART)
+        setContent { MaterialTheme { App(opslag, teOpenen) } }
     }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        teOpenen.value = intent.getStringExtra(KAART)
+    }
+
+    companion object { const val KAART = "kaart" }
 }
 
 @Composable
-fun App(opslag: Opslag) {
+fun App(opslag: Opslag, teOpenen: androidx.compose.runtime.MutableState<String?>) {
     val nav = rememberSwipeDismissableNavController()
     val begin = if (opslag.sleutel == null) "koppel" else "lijst"
+    // Vanaf de tegel: meteen de barcode (terugvegen = de lijst).
+    LaunchedEffect(teOpenen.value) {
+        val id = teOpenen.value ?: return@LaunchedEffect
+        teOpenen.value = null
+        if (opslag.sleutel != null && opslag.kaarten().any { it.id == id }) {
+            opslag.telGebruik(id)
+            nav.navigate("kaart/$id") { popUpTo("lijst") }
+        }
+    }
     SwipeDismissableNavHost(navController = nav, startDestination = begin) {
         composable("koppel") {
             KoppelScherm(opslag) { nav.navigate("lijst") { popUpTo("koppel") { inclusive = true } } }

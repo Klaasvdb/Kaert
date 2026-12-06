@@ -12,36 +12,58 @@ Kaert is een kleine app om klantenkaarten (getrouwheidskaarten) te bewaren. Je t
   <img src="docs/img/horloge-barcode.png" width="220" alt="Barcode op een Wear OS-horloge">
 </p>
 
-> 🇬🇧 *English summary:* Kaert is a self-hosted, privacy-friendly loyalty card wallet. It is an installable PWA (works offline), with an optional tiny Python server so a family shares one list, and a Wear OS app. Barcodes are rendered on-device (bwip-js); scanning uses the camera (BarcodeDetector/ZXing). There is no tracking and no cloud service. Without a server it runs in a "local" mode (cards stay on the phone). The UI is in Dutch.
+> 🇬🇧 *English summary:* Kaert is a privacy-friendly loyalty card wallet: an offline Android app (no internet permission, [download the APK](https://github.com/Klaasvdb/Kaert/releases/latest/download/kaert-gsm.apk)), an installable PWA, an optional tiny Python server so a family shares one list, and a Wear OS app. Barcodes are rendered on-device (bwip-js); scanning uses the camera (BarcodeDetector/ZXing). Family members share cards phone-to-phone with a QR code. There is no tracking and no cloud service. Without a server it runs in a "local" mode (cards stay on the phone). The UI is in Dutch.
 
 ---
 
-## Drie manieren om Kaert te gebruiken
+## 📱 Kaert op je Android-gsm zetten
 
-| | **1. Alleen op je gsm** | **2. Met eigen server** (gezin) | **3. Op je horloge** (Wear OS) |
-|---|---|---|---|
-| Wat | De map `web/` op een eigen https-webadres, geïnstalleerd op je startscherm | Dezelfde app op je eigen server, achter een login | Een Wear OS-app die de kaarten van je server haalt |
-| Kaarten staan | Alleen op dat ene toestel | Op je server, en elk toestel houdt een kopie voor offline | Op het horloge (kopie), bijgewerkt van je server |
-| Delen met gezin | Nee (wel via export/import) | Ja, iedereen ziet dezelfde lijst | Ja |
-| Automatisch winkellogo | Nee (zelf een foto kiezen) | Ja | Ja (van de server) |
-| Nodig | Een plek voor een paar statische bestanden (https) | Docker + een reverse proxy met login | Optie 2 + een Wear OS 3+ horloge |
+Gewoon een app, zonder account en zonder server. Je kaarten blijven op je gsm. De app heeft zelfs **geen toegang tot het internet**.
+
+### ⬇️ [Download Kaert voor Android](https://github.com/Klaasvdb/Kaert/releases/latest/download/kaert-gsm.apk)
+
+**Zo installeer je hem** (± 2 minuten):
+
+1. Open de link hierboven **op je gsm**. Het bestand `kaert-gsm.apk` wordt gedownload.
+2. Tik op de melding *Download voltooid* (of open het bestand via de app *Bestanden* → *Downloads*).
+3. Vraagt je gsm *"Je gsm mag geen onbekende apps van deze bron installeren"*? Tik op **Instellingen** en zet **Toestaan van deze bron** aan. Ga terug.
+4. Tik op **Installeren**.
+5. Zie je een waarschuwing van **Play Protect**? Dat komt omdat de app niet uit de Play Store komt. Tik op **Meer details** → **Toch installeren**.
+6. Open **Kaert** en tik op **＋** om je eerste kaart toe te voegen.
+
+Een nieuwe versie installeer je op dezelfde manier: je kaarten blijven staan.
+
+> **Belangrijk:** je kaarten staan alleen op je gsm. Maak af en toe een back-up: ☰ → **Exporteer (back-up)**. Op een nieuwe gsm zet je ze terug met ☰ → **Importeer (back-up)**.
+
+**iPhone?** Daar kan geen APK op. Gebruik dan de webversie (zie [Zelf hosten](#zelf-hosten-ook-voor-iphone)).
 
 ### Wat de app kan
 
-| Lijst (meest gebruikt / A–Z / toegevoegd) | Barcode of QR aan de kassa | Kaart toevoegen | Menu |
+| Lijst (meest gebruikt / A–Z / toegevoegd) | Barcode of QR aan de kassa | Kaart toevoegen | Delen met je gezin |
 |:---:|:---:|:---:|:---:|
-| <img src="docs/img/gsm-az.png" width="190" alt="Lijst A–Z"> | <img src="docs/img/gsm-qr.png" width="190" alt="QR-code"> | <img src="docs/img/gsm-nieuw.png" width="190" alt="Nieuwe kaart met automatisch logo"> | <img src="docs/img/gsm-menu.png" width="190" alt="Menu met horloge koppelen"> |
+| <img src="docs/img/gsm-az.png" width="190" alt="Lijst A–Z"> | <img src="docs/img/gsm-qr.png" width="190" alt="QR-code"> | <img src="docs/img/gsm-nieuw.png" width="190" alt="Nieuwe kaart"> | <img src="docs/img/gsm-delen.png" width="190" alt="Kaarten ontvangen: nieuw, heb je al, ander nummer"> |
 
 - **Lijst** van kaarten met kleur en logo. Sorteren op *meest gebruikt* (standaard), *A–Z* of *volgorde van toevoegen*, en zoeken op naam.
 - **Tik op een kaart:** de barcode verschijnt groot op een wit scherm, het scherm blijft aan, en het nummer staat eronder (tik erop om het te kopiëren).
+- **☀️ Helderste stand:** één knop zet je scherm op de felste stand, zodat de kassa de code makkelijk leest. Sluit je de kaart of de app, dan gaat de helderheid vanzelf terug.
 - **Toevoegen:** scan de barcode met de camera, lees hem uit een **screenshot**, of typ het nummer in en kies het type.
+- **🤝 Delen met je gezin:** ☰ → *Kaarten delen*. De ene gsm toont een QR-code, de andere scant ze. Je ziet meteen welke kaarten **nieuw** zijn, welke je **al hebt** en welke een **ander nummer** hebben (bv. de kaart van je partner), en je kiest zelf wat je toevoegt. Met één tik deel je daarna terug wat de ander nog niet had. Er gaat niets over het internet: alleen wie je scherm ziet, kan de code lezen.
 - **Types:** EAN-13, EAN-8, UPC-A/E, Code 128, Code 39, Code 93, ITF, ITF-14, Codabar, QR, PDF417, Aztec en Data Matrix.
-- **Offline:** de app en je kaarten blijven werken zonder internet, ook in de winkel.
-- **Export/import** als JSON.
+- **Offline:** alles werkt zonder internet, ook in de winkel.
 
 ---
 
-## 1. Alleen op je gsm (geen server)
+## Andere manieren om Kaert te gebruiken
+
+| | **Android-app** (hierboven) | **Eigen server** (gezin) | **Horloge** (Wear OS) | **Zelf hosten** (webversie) |
+|---|---|---|---|---|
+| Voor wie | Iedereen met Android | Wie een thuisserver heeft | Wear OS 3+ horloge | iPhone, of zonder installeren |
+| Kaarten staan | Op je gsm | Op je server, elk toestel houdt een kopie | Op het horloge (kopie van de server) | In de browser van je gsm |
+| Delen met gezin | QR-code, gsm naar gsm | Iedereen ziet dezelfde lijst | Ja (van de server) | QR-code, gsm naar gsm |
+| Automatisch winkellogo | Nee (zelf een foto kiezen) | Ja | Ja | Nee |
+| Helderste-stand-knop | Ja | Nee (browser) | Altijd fel | Nee (browser) |
+
+### Zelf hosten (ook voor iPhone)
 
 De map [`web/`](web/) is een volledige app. Zonder server draait hij in **lokale modus**: de kaarten staan alleen op het toestel, in de opslag van de browser. Er gaat niets naar een server.
 
@@ -51,11 +73,11 @@ De map [`web/`](web/) is een volledige app. Zonder server draait hij in **lokale
    - **iPhone/Safari:** Deel-knop → *Zet op beginscherm*.
 3. Voeg je kaarten toe met **＋**.
 
-Maak af en toe een **export** (☰ → Exporteer) als back-up: als je de app verwijdert of de browsergegevens wist, zijn de kaarten weg.
+Maak af en toe een **export** (☰ → Exporteer) als back-up: als je de browsergegevens wist, zijn de kaarten weg.
 
 ---
 
-## 2. Eigen server (gedeelde lijst voor het gezin)
+## Eigen server (gedeelde lijst voor het gezin)
 
 De server is één Python-bestand zonder extra pakketten, in een container van ±120 MB die ±25 MB geheugen gebruikt. De kaarten staan in één JSON-bestand, met elke dag een kopie.
 
@@ -100,15 +122,17 @@ Klarna heeft geen export. Het snelst gaat het zo:
 
 ---
 
-## 3. Wear OS-app (horloge)
+## Wear OS-app (horloge)
 
-| Koppelen met een code | Je kaarten | Barcode op volle helderheid |
-|:---:|:---:|:---:|
-| <img src="docs/img/horloge-koppelen.png" width="200" alt="Koppelcode op het horloge"> | <img src="docs/img/horloge-lijst.png" width="200" alt="Lijst op het horloge"> | <img src="docs/img/horloge-qr.png" width="200" alt="QR-code op het horloge"> |
+| Tegel naast de wijzerplaat | Koppelen met een code | Je kaarten | Barcode op volle helderheid |
+|:---:|:---:|:---:|:---:|
+| <img src="docs/img/horloge-tegel.png" width="190" alt="Kaert-tegel met de meest gebruikte kaarten"> | <img src="docs/img/horloge-koppelen.png" width="190" alt="Koppelcode op het horloge"> | <img src="docs/img/horloge-lijst.png" width="190" alt="Lijst op het horloge"> | <img src="docs/img/horloge-qr.png" width="190" alt="QR-code op het horloge"> |
 
 De app toont je kaarten als lijst. Tik erop en de barcode verschijnt op een wit scherm, op **maximale helderheid**. Veeg naar rechts om terug te gaan. De kaarten blijven op het horloge staan, dus het werkt ook zonder verbinding. De app heeft geen app op de gsm nodig: hij haalt de kaarten rechtstreeks bij je server, via wifi, LTE of de verbinding van je gsm.
 
-Getest in de emulator (rond, 466×466, Wear OS 5). Bedoeld voor Wear OS 3 of nieuwer (Galaxy Watch 4+, Pixel Watch, OnePlus Watch 3, …).
+**Tegel:** de tegel *Klantenkaarten* toont je 3 meest gebruikte kaarten, met logo. Tik op een kaart en de barcode staat meteen op het scherm, zonder eerst de app te openen. Toevoegen: houd de wijzerplaat of een tegel ingedrukt, veeg naar het einde → **+** → *Klantenkaarten*. Sleep hem naar de eerste plaats om hem met één veeg te openen. (Of via ADB: `adb shell am broadcast -a com.google.android.wearable.app.DEBUG_SURFACE --es operation add-tile --ecn component io.github.klaasvdb.kaert/.KaertTegel`.)
+
+Getest in de emulator (rond, 466×466, Wear OS 5) en op een OnePlus Watch 3. Op een OnePlus staan de tegels links van de wijzerplaat. Bedoeld voor Wear OS 3 of nieuwer (Galaxy Watch 4+, Pixel Watch, OnePlus Watch 3, …).
 
 ### Koppelen
 1. Open **Kaert** op het horloge. Vul bij *Server* het adres van je Kaert-server in (bv. `https://kaarten.example.com`).
@@ -117,22 +141,24 @@ Getest in de emulator (rond, 466×466, Wear OS 5). Bedoeld voor Wear OS 3 of nie
 4. Het horloge haalt de kaarten op. Intrekken kan in hetzelfde menu.
 
 ### Installeren
-Download `kaert-wear-*.apk` bij de [Releases](https://github.com/Klaasvdb/Kaert/releases) en installeer het met ADB:
+Download [`kaert-wear.apk`](https://github.com/Klaasvdb/Kaert/releases/latest/download/kaert-wear.apk) en installeer het met ADB:
 1. Op het horloge: Instellingen → Systeem → Info → tik 7× op *Buildnummer*. Daarna Instellingen → Ontwikkelaarsopties → zet **ADB-foutopsporing** en **Draadloze foutopsporing** aan.
 2. Tik op *Draadloze foutopsporing* → **Nieuw apparaat koppelen**. Je ziet een IP-adres:poort en een koppelcode.
 3. Op de pc (met [Android platform-tools](https://developer.android.com/tools/releases/platform-tools)):
    ```bash
    adb pair 192.168.1.50:41234        # adres en code van het koppelscherm
    adb connect 192.168.1.50:5555      # adres van het hoofdscherm "Draadloze foutopsporing"
-   adb install kaert-wear-0.1.0.apk
+   adb install kaert-wear.apk
    ```
 
-### Zelf bouwen
+### Zelf bouwen (gsm en horloge)
 JDK 17 en de Android SDK zijn nodig.
 ```bash
 echo "kaert.server=https://kaarten.example.com" >> local.properties   # optioneel: standaardadres
-./gradlew :wear:assembleRelease
+./gradlew :gsm:assembleRelease    # gsm-app  -> gsm/…/gsm-release.apk
+./gradlew :wear:assembleRelease   # horloge  -> wear/…/wear-release.apk
 ```
+De gsm-app (`gsm/`) is een klein Android-omhulsel rond dezelfde map `web/`, die ongewijzigd meegaat in de app. Ze voegt toe wat een website niet kan: de helderste stand, het scherm aan houden en een back-up als bestand bewaren.
 Zonder `keystore.properties` wordt de release met de debug-sleutel ondertekend (prima om zelf te installeren). Voor een eigen sleutel: maak een `keystore.properties` met `storeFile`, `storePassword`, `keyAlias` en `keyPassword`. Dat bestand staat in `.gitignore`.
 
 ---
@@ -140,6 +166,7 @@ Zonder `keystore.properties` wordt de release met de debug-sleutel ondertekend (
 ## Privacy
 - Geen trackers, geen analytics, geen externe lettertypes of CDN's. Alle code en bibliotheken zitten in de repo.
 - De barcodes worden op het toestel zelf getekend.
+- De **Android-app** vraagt alleen de camera (om te scannen) en heeft **geen internettoegang**. Delen gebeurt met een QR-code op het scherm, van gsm naar gsm.
 - De enige uitgaande verbinding is die van **je eigen server**, die één keer het icoon van de website van een winkel ophaalt (alleen publieke https-adressen).
 
 ## Structuur
@@ -148,7 +175,8 @@ Zonder `keystore.properties` wordt de release met de debug-sleutel ondertekend (
 | `web/` | De app (HTML/CSS/JS), service worker, manifest, `lib/` met bwip-js en ZXing |
 | `docs/img/` | Schermafbeeldingen (met verzonnen kaartnummers) |
 | `server/kaert.py` | De server (Python-standaardbibliotheek) |
-| `wear/` | De Wear OS-app (Kotlin, Jetpack Compose for Wear OS, ZXing) |
+| `gsm/` | De Android-app voor de gsm (Kotlin, WebView met `web/` erin, zonder internettoegang) |
+| `wear/` | De Wear OS-app en -tegel (Kotlin, Jetpack Compose for Wear OS, Tiles, ZXing) |
 | `voorbeelden/` | docker-compose, Caddy, Authelia |
 | `tools/` | Script om de iconen te maken |
 

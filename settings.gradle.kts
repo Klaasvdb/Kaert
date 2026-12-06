@@ -13,4 +13,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "Kaert"
-include(":wear")
+include(":wear", ":gsm")

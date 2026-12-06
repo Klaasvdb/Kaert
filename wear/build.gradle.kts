@@ -24,8 +24,8 @@ android {
         applicationId = "io.github.klaasvdb.kaert"
         minSdk = 30          // Wear OS 3 en nieuwer
         targetSdk = 34
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
         buildConfigField("String", "STANDAARD_SERVER", "\"${lokaal.getProperty("kaert.server", "")}\"")
     }
 
@@ -72,6 +72,11 @@ dependencies {
     implementation("androidx.wear.compose:compose-navigation:1.4.0")
     implementation("androidx.wear:wear-input:1.1.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+    // Tegel (Tiles) naast de wijzerplaat
+    implementation("androidx.wear.tiles:tiles:1.4.1")
+    implementation("androidx.wear.protolayout:protolayout:1.2.1")
+    implementation("androidx.wear.protolayout:protolayout-material:1.2.1")
+    implementation("androidx.concurrent:concurrent-futures:1.2.0")
     // Barcodes tekenen (Apache-2.0)
     implementation("com.google.zxing:core:3.5.3")
 }

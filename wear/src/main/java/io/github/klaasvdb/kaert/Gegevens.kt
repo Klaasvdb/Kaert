@@ -32,7 +32,7 @@ data class Kaart(
 class NietGekoppeld : IOException("horloge niet (meer) gekoppeld")
 
 /** Instellingen en de laatst opgehaalde kaarten, lokaal op het horloge (werkt dus ook offline). */
-class Opslag(context: Context) {
+class Opslag(private val context: Context) {
     private val p = context.getSharedPreferences("kaert", Context.MODE_PRIVATE)
 
     var server: String
@@ -52,12 +52,15 @@ class Opslag(context: Context) {
         set(v) = p.edit().putLong("bijgewerkt", v).apply()
 
     fun gebruik(id: String) = p.getInt("gebruik_$id", 0)
-    fun telGebruik(id: String) = p.edit().putInt("gebruik_$id", gebruik(id) + 1).apply()
+    fun telGebruik(id: String) { p.edit().putInt("gebruik_$id", gebruik(id) + 1).apply(); werkTegelBij(context) }
 
     fun kaarten(): List<Kaart> = leesKaarten(JSONArray(kaartenJson))
         .sortedWith(compareByDescending<Kaart> { gebruik(it.id) }.thenBy { it.naam.lowercase() })
 
-    fun ontkoppel() = p.edit().remove("sleutel").remove("kaarten").remove("bijgewerkt").apply()
+    fun ontkoppel() { p.edit().remove("sleutel").remove("kaarten").remove("bijgewerkt").commit(); werkTegelBij(context) }
+
+    /** Na een geslaagde verversing: tegel bijwerken. */
+    fun tegelBijwerken() = werkTegelBij(context)
 }
 
 fun leesKaarten(a: JSONArray): List<Kaart> = (0 until a.length()).map { i ->
@@ -131,5 +134,6 @@ object Api {
         opslag.kaartenJson = j.getJSONArray("kaarten").toString()
         opslag.titel = j.optString("titel", "Kaert")
         opslag.bijgewerkt = System.currentTimeMillis()
+        opslag.tegelBijwerken()
     }
 }

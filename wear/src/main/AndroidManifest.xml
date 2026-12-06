@@ -20,11 +20,27 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:launchMode="singleTask"
             android:taskAffinity="">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Tegel: je meest gebruikte kaarten, een veeg van de wijzerplaat. -->
+        <service
+            android:name=".KaertTegel"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher"
+            android:label="@string/tegel_naam"
+            android:permission="com.google.android.wearable.permission.BIND_TILE_PROVIDER">
+            <intent-filter>
+                <action android:name="androidx.wear.tiles.action.BIND_TILE_PROVIDER" />
+            </intent-filter>
+            <meta-data
+                android:name="androidx.wear.tiles.PREVIEW"
+                android:resource="@drawable/tegel_voorbeeld" />
+        </service>
     </application>
 </manifest>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Kaert</string>
+    <string name="bewaard">Back-up bewaard</string>
+    <string name="niet_bewaard">Bewaren mislukt</string>
+</resources>
