@@ -150,7 +150,7 @@ fun KoppelScherm(opslag: Opslag, gekoppeld: () -> Unit) {
     var bezig by remember { mutableStateOf(false) }
     var fout by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
-    val wijzigServer = tekstInvoer("Adres van je Kaert-server") { t ->
+    val wijzigServer = tekstInvoer("Adres van je Kært-server") { t ->
         var s = t.trim().trimEnd('/')
         if (s.isNotEmpty() && !s.startsWith("http")) s = "https://$s"
         server = s; opslag.server = s
@@ -173,14 +173,14 @@ fun KoppelScherm(opslag: Opslag, gekoppeld: () -> Unit) {
     }
 
     Lijst {
-        item { ListHeader { Text("Kaert koppelen") } }
+        item { ListHeader { Text("Kært koppelen") } }
         if (code != null) {
             item {
                 Text(code!!, fontSize = 34.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace,
                     letterSpacing = 3.sp, color = Color.White, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
             }
             item {
-                Text("Vul deze code in op je Kaert-site: Menu → Horloge koppelen.", textAlign = TextAlign.Center,
+                Text("Vul deze code in op je Kært-site: Menu → Horloge koppelen.", textAlign = TextAlign.Center,
                     style = MaterialTheme.typography.caption2, modifier = Modifier.padding(horizontal = 12.dp))
             }
             item { CircularProgressIndicator(Modifier.size(28.dp)) }
@@ -220,7 +220,7 @@ fun LijstScherm(opslag: Opslag, open: (String) -> Unit, instellingen: () -> Unit
             status = try { Api.ververs(opslag); kaarten = opslag.kaarten(); "" }
             catch (e: NietGekoppeld) { opslag.ontkoppel(); ontkoppeld(); "" }
             catch (e: kotlinx.coroutines.CancellationException) { throw e }
-            catch (e: Exception) { android.util.Log.w("Kaert", "vernieuwen mislukt", e); "Offline: kaarten van de laatste keer" }
+            catch (e: Exception) { android.util.Log.w("Kært", "vernieuwen mislukt", e); "Offline: kaarten van de laatste keer" }
             bezig = false
         }
     }
@@ -335,7 +335,7 @@ fun InstellingenScherm(opslag: Opslag, ontkoppeld: () -> Unit) {
                 onClick = { if (vraag) { opslag.ontkoppel(); ontkoppeld() } else vraag = true })
         }
         item {
-            Text("Kaert ${BuildConfig.VERSION_NAME}\nTrek de toegang in op je gsm: Menu → Horloge koppelen.",
+            Text("Kært ${BuildConfig.VERSION_NAME}\nTrek de toegang in op je gsm: Menu → Horloge koppelen.",
                 style = MaterialTheme.typography.caption3, textAlign = TextAlign.Center, modifier = Modifier.padding(8.dp))
         }
     }

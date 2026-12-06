@@ -24,7 +24,7 @@ import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewClientCompat
 
 /**
- * Kaert op de gsm, zonder server: de web-app uit de map web/ (meegeleverd in de app) in een WebView.
+ * Kært op de gsm, zonder server: de web-app uit de map web/ (meegeleverd in de app) in een WebView.
  * Alles blijft op het toestel; de app heeft geen internettoegang.
  * Extra's die een website niet kan: scherm op de helderste stand, scherm aan houden, back-up bewaren.
  */

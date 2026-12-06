@@ -1,4 +1,4 @@
-# Kaert met Docker Compose. Zet er altijd een reverse proxy MET LOGIN voor (zie Caddyfile en authelia.yml).
+# Kært met Docker Compose. Zet er altijd een reverse proxy MET LOGIN voor (zie Caddyfile en authelia.yml).
 services:
   kaert:
     build: ..

@@ -24,8 +24,8 @@ android {
         applicationId = "io.github.klaasvdb.kaert"
         minSdk = 30          // Wear OS 3 en nieuwer
         targetSdk = 34
-        versionCode = 3
-        versionName = "0.3.0"
+        versionCode = 4
+        versionName = "0.3.1"
         buildConfigField("String", "STANDAARD_SERVER", "\"${lokaal.getProperty("kaert.server", "")}\"")
     }
 

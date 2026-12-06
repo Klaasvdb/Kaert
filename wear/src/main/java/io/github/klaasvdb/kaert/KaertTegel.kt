@@ -151,7 +151,7 @@ class KaertTegel : TileService() {
         val opslag = Opslag(this)
         val inhoud = LayoutElementBuilders.Column.Builder().setWidth(expand())
         when {
-            opslag.sleutel == null -> inhoud.addContent(uitleg("Open Kaert om dit horloge te koppelen."))
+            opslag.sleutel == null -> inhoud.addContent(uitleg("Open Kært om dit horloge te koppelen."))
             kaarten.isEmpty() -> inhoud.addContent(uitleg("Nog geen kaarten. Voeg ze toe op je gsm."))
             else -> kaarten.forEachIndexed { i, k ->
                 if (i > 0) inhoud.addContent(LayoutElementBuilders.Spacer.Builder().setHeight(dp(4f)).build())

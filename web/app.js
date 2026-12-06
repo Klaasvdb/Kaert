@@ -1,8 +1,8 @@
 'use strict';
-/* Kaert — klantenkaarten op je gsm. Werkt offline: de lijst staat ook in localStorage.
+/* Kært — klantenkaarten op je gsm. Werkt offline: de lijst staat ook in localStorage.
    Twee modi (config.js): 'server' = gedeelde lijst op je eigen server, 'lokaal' = alleen op dit toestel. */
 
-const CONFIG = Object.assign({ modus: 'lokaal', loginUrl: '', titel: 'Kaert' }, window.KAERT || {});
+const CONFIG = Object.assign({ modus: 'lokaal', loginUrl: '', titel: 'Kært' }, window.KAERT || {});
 const LOKAAL = CONFIG.modus !== 'server';
 /** In de Android-app (map android/gsm) bestaat window.KaertApp: helderheid, scherm aan, bestand bewaren. */
 const APP = window.KaertApp || null;
@@ -859,7 +859,7 @@ function ontvangScan() {
   ontvang = null;
   startScan((tekst) => {
     const m = /^KAERT1:([a-z0-9]+):(\d+)\/(\d+):([zj]):([A-Za-z0-9_-]*)$/.exec(String(tekst).trim());
-    if (!m) { $('scantekst').textContent = 'Dit is geen deelcode van Kaert. Richt op de QR-code van de andere gsm.'; return 'verder'; }
+    if (!m) { $('scantekst').textContent = 'Dit is geen deelcode van Kært. Richt op de QR-code van de andere gsm.'; return 'verder'; }
     const [, id, i, n, z, stuk] = m;
     if (!ontvang || ontvang.id !== id) ontvang = { id, n: +n, z, stukken: new Map() };
     if (ontvang.stukken.has(+i)) return 'verder';   // dit stuk al gelezen
@@ -965,7 +965,7 @@ if ('serviceWorker' in navigator && !APP) {
     if (!hadVersie || herladen) return;
     const bezig = ['toon', 'vorm', 'scan', 'deel'].some((l) => !$(l).hidden);
     if (!bezig) { herladen = true; location.reload(); return; }
-    melding('Er is een nieuwe versie van Kaert. <button onclick="location.reload()">Nu vernieuwen</button>', 15000);
+    melding('Er is een nieuwe versie van Kært. <button onclick="location.reload()">Nu vernieuwen</button>', 15000);
   });
   navigator.serviceWorker.register('sw.js').then((r) => r.update()).catch(() => {});
 }

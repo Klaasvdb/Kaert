@@ -8,7 +8,7 @@ access_control:
         - '^/manifest\.webmanifest$'
         - '^/icoon-(180|192|512)\.png$'
       policy: 'bypass'
-    # Horloge (Wear OS): Kaert beveiligt deze paden zelf (koppelcode + sleutel per horloge).
+    # Horloge (Wear OS): Kært beveiligt deze paden zelf (koppelcode + sleutel per horloge).
     - domain: 'kaarten.example.com'
       resources:
         - '^/api/wear/koppel/start$'

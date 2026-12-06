@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Kaert: klantenkaarten van het gezin, centraal bewaard op je eigen server.
+"""Kært: klantenkaarten van het gezin, centraal bewaard op je eigen server.
 
 Alleen Python-standaardbibliotheek. Gegevens: $KAERT_DATA/kaarten.json (+ dagelijkse kopie in backup/).
 Deze dienst heeft ZELF GEEN LOGIN: zet hem achter een reverse proxy met login (bv. Caddy + Authelia).
@@ -9,7 +9,7 @@ met een koppelcode en een eigen sleutel per horloge (zie README).
 Omgevingsvariabelen:
   KAERT_DATA       map voor de gegevens (standaard /data)
   KAERT_ORIGIN     toegelaten Origin(s) voor wijzigingen, komma-gescheiden (standaard: zelfde host)
-  KAERT_TITEL      naam in de app (standaard Kaert)
+  KAERT_TITEL      naam in de app (standaard Kært)
   KAERT_LOGIN_URL  loginpagina van je proxy, voor de knop "Opnieuw aanmelden" (bv. https://auth.example.com/)
 """
 import json, os, re, time, uuid, threading, mimetypes, datetime
@@ -28,7 +28,7 @@ STATIC = os.path.abspath(STATIC)
 BESTAND = os.path.join(DATA, "kaarten.json")
 BACKUP = os.path.join(DATA, "backup")
 OORSPRONG = [o.strip() for o in env("ORIGIN").split(",") if o.strip()]
-TITEL = env("TITEL", "Kaert")
+TITEL = env("TITEL", "Kært")
 LOGIN_URL = env("LOGIN_URL")
 HORLOGES = os.path.join(DATA, "horloges.json")
 CODETEKENS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"  # geen 0/O, 1/I/L

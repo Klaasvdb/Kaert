@@ -54,7 +54,7 @@ class Opslag(private val context: Context) {
         get() = p.getString("sleutel", null)
         set(v) = p.edit().putString("sleutel", v).apply()
     var titel: String
-        get() = p.getString("titel", null) ?: "Kaert"
+        get() = p.getString("titel", null) ?: "Kært"
         set(v) = p.edit().putString("titel", v).apply()
     var kaartenJson: String
         get() = p.getString("kaarten", null) ?: "[]"
@@ -88,7 +88,7 @@ fun leesKaarten(a: JSONArray): List<Kaart> = (0 until a.length()).map { i ->
     )
 }
 
-/** Gesprek met de Kaert-server (alleen de horloge-paden, zie README). */
+/** Gesprek met de Kært-server (alleen de horloge-paden, zie README). */
 object Api {
     /** Eén nieuwe poging bij een netwerkfout (bv. een verbinding die de server net sloot, of wisselende wifi/LTE). */
     private suspend fun vraag(url: String, methode: String = "GET", sleutel: String? = null): Pair<Int, JSONObject> =
@@ -137,7 +137,7 @@ object Api {
         val (code, j) = vraag("$server/api/wear/koppel/status?poll=$poll")
         if (code == 404) throw IOException("de code is verlopen, probeer opnieuw")
         if (code != 200) throw IOException(j.optString("fout", "fout $code"))
-        return if (j.has("token")) j.getString("token") to j.optString("titel", "Kaert") else null
+        return if (j.has("token")) j.getString("token") to j.optString("titel", "Kært") else null
     }
 
     /** Haalt de kaarten op en bewaart ze op het horloge. */
@@ -147,7 +147,7 @@ object Api {
         if (code == 401) throw NietGekoppeld()
         if (code != 200) throw IOException(j.optString("fout", "fout $code"))
         opslag.kaartenJson = j.getJSONArray("kaarten").toString()
-        opslag.titel = j.optString("titel", "Kaert")
+        opslag.titel = j.optString("titel", "Kært")
         opslag.bijgewerkt = System.currentTimeMillis()
         opslag.tegelBijwerken()
     }

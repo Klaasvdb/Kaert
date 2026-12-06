@@ -1,8 +1,8 @@
-# Kaert
+# Kært
 
 **Je klantenkaarten op je gsm en je horloge: zonder account bij een bedrijf, zonder trackers.**
 
-Kaert is een kleine app om klantenkaarten (getrouwheidskaarten) te bewaren. Je tikt op een kaart en de barcode verschijnt groot op een wit scherm, met het nummer eronder. Dat laat je scannen aan de kassa. Gemaakt als vervanger voor de kaarten in Klarna (vroeger Stocard).
+Kært is een kleine app om klantenkaarten (getrouwheidskaarten) te bewaren. Je tikt op een kaart en de barcode verschijnt groot op een wit scherm, met het nummer eronder. Dat laat je scannen aan de kassa. Gemaakt als vervanger voor de kaarten in Klarna (vroeger Stocard).
 
 <p align="center">
   <img src="docs/img/gsm-lijst.png" width="220" alt="Lijst met klantenkaarten">
@@ -12,15 +12,15 @@ Kaert is een kleine app om klantenkaarten (getrouwheidskaarten) te bewaren. Je t
   <img src="docs/img/horloge-barcode.png" width="220" alt="Barcode op een Wear OS-horloge">
 </p>
 
-> 🇬🇧 *English summary:* Kaert is a privacy-friendly loyalty card wallet: an offline Android app (no internet permission, [download the APK](https://github.com/Klaasvdb/Kaert/releases/latest/download/kaert-gsm.apk)), an installable PWA, an optional tiny Python server so a family shares one list, and a Wear OS app. Barcodes are rendered on-device (bwip-js); scanning uses the camera (BarcodeDetector/ZXing). Family members share cards phone-to-phone with a QR code. There is no tracking and no cloud service. Without a server it runs in a "local" mode (cards stay on the phone). The UI is in Dutch.
+> 🇬🇧 *English summary:* Kært is a privacy-friendly loyalty card wallet: an offline Android app (no internet permission, [download the APK](https://github.com/Klaasvdb/Kaert/releases/latest/download/kaert-gsm.apk)), an installable PWA, an optional tiny Python server so a family shares one list, and a Wear OS app. Barcodes are rendered on-device (bwip-js); scanning uses the camera (BarcodeDetector/ZXing). Family members share cards phone-to-phone with a QR code. There is no tracking and no cloud service. Without a server it runs in a "local" mode (cards stay on the phone). The UI is in Dutch.
 
 ---
 
-## 📱 Kaert op je Android-gsm zetten
+## 📱 Kært op je Android-gsm zetten
 
 Gewoon een app, zonder account en zonder server. Je kaarten blijven op je gsm. De app heeft zelfs **geen toegang tot het internet**.
 
-### ⬇️ [Download Kaert voor Android](https://github.com/Klaasvdb/Kaert/releases/latest/download/kaert-gsm.apk)
+### ⬇️ [Download Kært voor Android](https://github.com/Klaasvdb/Kaert/releases/latest/download/kaert-gsm.apk)
 
 **Zo installeer je hem** (± 2 minuten):
 
@@ -29,7 +29,7 @@ Gewoon een app, zonder account en zonder server. Je kaarten blijven op je gsm. D
 3. Vraagt je gsm *"Je gsm mag geen onbekende apps van deze bron installeren"*? Tik op **Instellingen** en zet **Toestaan van deze bron** aan. Ga terug.
 4. Tik op **Installeren**.
 5. Zie je een waarschuwing van **Play Protect**? Dat komt omdat de app niet uit de Play Store komt. Tik op **Meer details** → **Toch installeren**.
-6. Open **Kaert** en tik op **＋** om je eerste kaart toe te voegen.
+6. Open **Kært** en tik op **＋** om je eerste kaart toe te voegen.
 
 Een nieuwe versie installeer je op dezelfde manier: je kaarten blijven staan.
 
@@ -61,7 +61,7 @@ Een nieuwe versie installeer je op dezelfde manier: je kaarten blijven staan.
 
 ---
 
-## Andere manieren om Kaert te gebruiken
+## Andere manieren om Kært te gebruiken
 
 | | **Android-app** (hierboven) | **Eigen server** (gezin) | **Horloge** (Wear OS) | **Zelf hosten** (webversie) |
 |---|---|---|---|---|
@@ -93,7 +93,7 @@ De server is één Python-bestand zonder extra pakketten, in een container van �
 
 ### Starten met Docker
 ```bash
-git clone https://github.com/Klaasvdb/Kaert.git && cd Kaert
+git clone https://github.com/Klaasvdb/Kaert.git && cd Kært
 docker build -t kaert .
 mkdir -p data && sudo chown 1000:1000 data
 docker run -d --name kaert --restart unless-stopped -p 127.0.0.1:8000:8000 \
@@ -107,15 +107,15 @@ Of gebruik [`voorbeelden/docker-compose.yml`](voorbeelden/docker-compose.yml).
 | Variabele | Standaard | Betekenis |
 |---|---|---|
 | `KAERT_DATA` | `/data` | Map voor `kaarten.json`, `backup/`, `logos/` en `horloges.json`. |
-| `KAERT_TITEL` | `Kaert` | Naam bovenaan in de app. |
-| `KAERT_LOGIN_URL` | (leeg) | Loginpagina van je proxy, voor de knop *Opnieuw aanmelden* als de sessie verlopen is. Kaert voegt daar `?rd=<adres van de app>` aan toe (zoals Authelia het verwacht). |
+| `KAERT_TITEL` | `Kært` | Naam bovenaan in de app. |
+| `KAERT_LOGIN_URL` | (leeg) | Loginpagina van je proxy, voor de knop *Opnieuw aanmelden* als de sessie verlopen is. Kært voegt daar `?rd=<adres van de app>` aan toe (zoals Authelia het verwacht). |
 | `KAERT_ORIGIN` | zelfde host | Toegelaten `Origin` voor wijzigingen (bescherming tegen CSRF), bv. `https://kaarten.example.com`. |
 
 ### Reverse proxy en login
 Voorbeelden: [`voorbeelden/Caddyfile`](voorbeelden/Caddyfile) en [`voorbeelden/authelia.yml`](voorbeelden/authelia.yml). Twee dingen zijn belangrijk:
 
 1. **Installeren als app:** de browser haalt `manifest.webmanifest` en de iconen op **zonder cookies**. Laat die paar bestanden zonder login door, anders kun je de app niet op je startscherm zetten.
-2. **Horloge:** de paden `/api/wear/koppel/start`, `/api/wear/koppel/status` en `/api/wear/kaarten` moeten **zonder login** bereikbaar zijn. Kaert beveiligt ze zelf: er is een koppelcode nodig die iemand bevestigt die wél aangemeld is, en elk horloge krijgt een eigen sleutel die je kunt intrekken. Alle andere paden blijven achter de login.
+2. **Horloge:** de paden `/api/wear/koppel/start`, `/api/wear/koppel/status` en `/api/wear/kaarten` moeten **zonder login** bereikbaar zijn. Kært beveiligt ze zelf: er is een koppelcode nodig die iemand bevestigt die wél aangemeld is, en elk horloge krijgt een eigen sleutel die je kunt intrekken. Alle andere paden blijven achter de login.
 
 Tip: met de *Onthoud mij*-optie van je login (bv. Authelia `remember_me`) hoef je in de winkel niet opnieuw aan te melden. Ook als de sessie verlopen is, opent de app nog met de bewaarde kaarten.
 
@@ -124,8 +124,8 @@ Typ je de naam van een gekende winkel (±75 vooral Belgische winkels: Colruyt, D
 
 ### Overzetten uit Klarna / Stocard
 Klarna heeft geen export. Het snelst gaat het zo:
-- **Twee toestellen:** open in Klarna een kaart zodat de barcode groot staat, en scan die met Kaert (**＋ → Scan barcode**) op een tweede toestel.
-- **Eén gsm:** maak in Klarna een screenshot van elke kaart, en kies in Kaert **＋ → Uit screenshot**.
+- **Twee toestellen:** open in Klarna een kaart zodat de barcode groot staat, en scan die met Kært (**＋ → Scan barcode**) op een tweede toestel.
+- **Eén gsm:** maak in Klarna een screenshot van elke kaart, en kies in Kært **＋ → Uit screenshot**.
 - Daarna: ☰ → **Logo's zoeken voor kaarten zonder logo**.
 
 ---
@@ -134,7 +134,7 @@ Klarna heeft geen export. Het snelst gaat het zo:
 
 | Tegel naast de wijzerplaat | Koppelen met een code | Je kaarten | Barcode op volle helderheid |
 |:---:|:---:|:---:|:---:|
-| <img src="docs/img/horloge-tegel.png" width="190" alt="Kaert-tegel met de meest gebruikte kaarten"> | <img src="docs/img/horloge-koppelen.png" width="190" alt="Koppelcode op het horloge"> | <img src="docs/img/horloge-lijst.png" width="190" alt="Lijst op het horloge"> | <img src="docs/img/horloge-qr.png" width="190" alt="QR-code op het horloge"> |
+| <img src="docs/img/horloge-tegel.png" width="190" alt="Kært-tegel met de meest gebruikte kaarten"> | <img src="docs/img/horloge-koppelen.png" width="190" alt="Koppelcode op het horloge"> | <img src="docs/img/horloge-lijst.png" width="190" alt="Lijst op het horloge"> | <img src="docs/img/horloge-qr.png" width="190" alt="QR-code op het horloge"> |
 
 De app toont je kaarten en vouchers als lijst; bij een voucher of cadeaubon staat hoeveel er nog op staat en tot wanneer. Opgebruikte vouchers komen niet op het horloge. Tik erop en de barcode verschijnt op een wit scherm, op **maximale helderheid**. Veeg naar rechts om terug te gaan. De kaarten blijven op het horloge staan, dus het werkt ook zonder verbinding. De app heeft geen app op de gsm nodig: hij haalt de kaarten rechtstreeks bij je server, via wifi, LTE of de verbinding van je gsm.
 
@@ -143,9 +143,9 @@ De app toont je kaarten en vouchers als lijst; bij een voucher of cadeaubon staa
 Getest in de emulator (rond, 466×466, Wear OS 5) en op een OnePlus Watch 3. Op een OnePlus staan de tegels links van de wijzerplaat. Bedoeld voor Wear OS 3 of nieuwer (Galaxy Watch 4+, Pixel Watch, OnePlus Watch 3, …).
 
 ### Koppelen
-1. Open **Kaert** op het horloge. Vul bij *Server* het adres van je Kaert-server in (bv. `https://kaarten.example.com`).
+1. Open **Kært** op het horloge. Vul bij *Server* het adres van je Kært-server in (bv. `https://kaarten.example.com`).
 2. Tik op **Koppelen**. Het horloge toont een code van 6 tekens.
-3. Op je gsm in Kaert: ☰ → **⌚ Horloge koppelen**, vul de code in en tik op *Koppelen*.
+3. Op je gsm in Kært: ☰ → **⌚ Horloge koppelen**, vul de code in en tik op *Koppelen*.
 4. Het horloge haalt de kaarten op. Intrekken kan in hetzelfde menu.
 
 ### Installeren
@@ -203,4 +203,4 @@ Zonder `keystore.properties` wordt de release met de debug-sleutel ondertekend (
 | `GET`/`DELETE /api/wear/horloges[/<id>]` | Gekoppelde horloges bekijken of intrekken |
 
 ## Licentie
-[MIT](LICENSE) © 2026 Klaasvdb. Meegeleverde bibliotheken: zie [THIRD-PARTY.md](THIRD-PARTY.md). Winkelnamen en -logo's zijn eigendom van de winkels. Kaert is niet verbonden aan Klarna, Stocard of welke winkel ook.
+[MIT](LICENSE) © 2026 Klaasvdb. Meegeleverde bibliotheken: zie [THIRD-PARTY.md](THIRD-PARTY.md). Winkelnamen en -logo's zijn eigendom van de winkels. Kært is niet verbonden aan Klarna, Stocard of welke winkel ook.
