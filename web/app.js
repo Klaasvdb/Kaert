@@ -956,4 +956,16 @@ if (LOKAAL && navigator.storage && navigator.storage.persist) navigator.storage.
 laadCache();
 toonLijst();
 ververs(true);
-if ('serviceWorker' in navigator && !APP) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator && !APP) {
+  // De app opent uit de cache (ook offline). Staat er een nieuwe versie klaar, dan neemt die het over:
+  // meteen herladen, of, als er net een kaart open staat, eerst een melding (niet storen aan de kassa).
+  const hadVersie = !!navigator.serviceWorker.controller;
+  let herladen = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadVersie || herladen) return;
+    const bezig = ['toon', 'vorm', 'scan', 'deel'].some((l) => !$(l).hidden);
+    if (!bezig) { herladen = true; location.reload(); return; }
+    melding('Er is een nieuwe versie van Kaert. <button onclick="location.reload()">Nu vernieuwen</button>', 15000);
+  });
+  navigator.serviceWorker.register('sw.js').then((r) => r.update()).catch(() => {});
+}
