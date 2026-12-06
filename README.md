@@ -37,6 +37,8 @@ Een nieuwe versie installeer je op dezelfde manier: je kaarten blijven staan.
 
 **iPhone?** Daar kan geen APK op. Gebruik dan de webversie (zie [Zelf hosten](#zelf-hosten-ook-voor-iphone)).
 
+> **Komt er een iOS-app?** Nee, en dat blijft zo. Apple laat niet toe dat je een app vrij verspreidt als download, zoals deze APK: een iPhone-app kan alleen via de App Store, met een betaald ontwikkelaarsaccount en Apples goedkeuring. Dat past niet bij een vrij, open-source project. Op een iPhone werkt de webversie wel gewoon.
+
 ### Wat de app kan
 
 | Lijst (meest gebruikt / A–Z / toegevoegd) | Barcode of QR aan de kassa | Kaart toevoegen | Delen met je gezin |
