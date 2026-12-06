@@ -234,6 +234,7 @@ fun LijstScherm(opslag: Opslag, open: (String) -> Unit, instellingen: () -> Unit
             val voor = if (achter.luminance() > 0.55f) Color(0xFF111111) else Color.White
             Chip(onClick = { opslag.telGebruik(k.id); open(k.id) }, modifier = Modifier.fillMaxWidth(),
                 label = { Text(k.naam, maxLines = 2, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold) },
+                secondaryLabel = k.bonTekst()?.let { t -> { Text(t, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
                 icon = { Logo(k) },
                 colors = ChipDefaults.chipColors(backgroundColor = achter, contentColor = voor))
         }
@@ -292,7 +293,12 @@ fun KaartScherm(k: Kaart) {
         Text(k.naam, color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1,
             overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 40.dp))
         Spacer(Modifier.height(6.dp))
-        if (bmp != null) {
+        if (k.type == "geen") {
+            // Voucher zonder barcode: de code groot
+            Text(k.nummer, color = Color.Black, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold,
+                fontSize = if (k.nummer.length > 12) 16.sp else 22.sp, textAlign = TextAlign.Center,
+                modifier = Modifier.padding(horizontal = 30.dp))
+        } else if (bmp != null) {
             Image(bmp.asImageBitmap(), contentDescription = "barcode ${k.nummer}",
                 modifier = Modifier.size(with(dichtheid) { bw.toDp() }, with(dichtheid) { bh.toDp() }),
                 contentScale = ContentScale.FillBounds, filterQuality = FilterQuality.None)
@@ -300,9 +306,14 @@ fun KaartScherm(k: Kaart) {
             Text("Barcode past niet bij dit type", color = Color.Red, textAlign = TextAlign.Center)
         }
         Spacer(Modifier.height(6.dp))
-        Text(mooiNummer(k.nummer), color = Color.Black, fontFamily = FontFamily.Monospace,
+        if (k.type != "geen") Text(mooiNummer(k.nummer), color = Color.Black, fontFamily = FontFamily.Monospace,
             fontSize = if (k.nummer.length > 16) 11.sp else 14.sp, textAlign = TextAlign.Center,
             modifier = Modifier.padding(horizontal = 34.dp))
+        k.bonTekst()?.let {
+            val verlopen = k.vervalt.length == 10 && k.vervalt < java.time.LocalDate.now().toString()
+            Text(if (verlopen) "verlopen · $it" else it, color = if (verlopen) Color(0xFFB3261E) else Color(0xFF1E7A3A), fontWeight = FontWeight.Bold, fontSize = 13.sp, textAlign = TextAlign.Center,
+                modifier = Modifier.padding(horizontal = 40.dp))
+        }
     }
 }
 

@@ -21,7 +21,7 @@ fun isTweeD(type: String) = type in setOf("qrcode", "pdf417", "azteccode", "data
  * Tekent de barcode als zwart-wit bitmap van (ongeveer) breedte x hoogte pixels.
  * Geeft null als het nummer niet bij het type past.
  */
-fun maakBarcode(kaart: Kaart, breedte: Int, hoogte: Int): Bitmap? = try {
+fun maakBarcode(kaart: Kaart, breedte: Int, hoogte: Int): Bitmap? = if (kaart.type == "geen") null else try {
     val formaat = FORMATEN[kaart.type] ?: BarcodeFormat.CODE_128
     var tekst = kaart.nummer
     if (formaat == BarcodeFormat.CODABAR && !Regex("^[A-Da-d].*[A-Da-d]$").matches(tekst)) tekst = "A${tekst}A"

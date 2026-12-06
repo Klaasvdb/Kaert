@@ -20,7 +20,19 @@ data class Kaart(
     val kleur: Int,
     val logo: String,
     val notitie: String,
+    val soort: String = "kaart",      // kaart, voucher of cadeaubon
+    val saldo: Double? = null,        // wat er nog op een voucher/cadeaubon staat
+    val vervalt: String = "",         // JJJJ-MM-DD of leeg
 ) {
+    /** "nog € 12,50" (en/of "tot 31/12/2026") voor vouchers en cadeaubonnen, anders null. */
+    fun bonTekst(): String? {
+        if (soort == "kaart") return null
+        val delen = mutableListOf<String>()
+        saldo?.let { delen += "nog " + java.text.NumberFormat.getCurrencyInstance(java.util.Locale("nl", "BE")).format(it) }
+        if (vervalt.length == 10) delen += "tot " + vervalt.substring(8, 10) + "/" + vervalt.substring(5, 7) + "/" + vervalt.substring(0, 4)
+        return delen.joinToString(" · ").ifEmpty { if (soort == "cadeaubon") "cadeaubon" else "voucher" }
+    }
+
     /** Logo als bitmap (data:image/png;base64,...), of null. */
     fun logoBitmap(): Bitmap? = try {
         val komma = logo.indexOf(',')
@@ -70,6 +82,9 @@ fun leesKaarten(a: JSONArray): List<Kaart> = (0 until a.length()).map { i ->
         type = o.optString("type", "code128"),
         kleur = try { android.graphics.Color.parseColor(o.optString("kleur", "#3b6ea5")) } catch (e: Exception) { 0xFF3B6EA5.toInt() },
         logo = o.optString("logo"), notitie = o.optString("notitie"),
+        soort = o.optString("soort", "kaart").ifEmpty { "kaart" },
+        saldo = if (o.isNull("saldo") || !o.has("saldo")) null else o.optDouble("saldo").takeIf { !it.isNaN() },
+        vervalt = o.optString("vervalt"),
     )
 }
 

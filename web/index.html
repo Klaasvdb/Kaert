@@ -19,6 +19,10 @@
   <h1 id="titel">Kaert</h1>
   <input id="zoek" type="search" placeholder="Zoek…" autocomplete="off" aria-label="Zoek een kaart">
   <button id="menuknop" class="rond" aria-label="Menu">☰</button>
+  <div id="tabs" role="tablist" aria-label="Soort">
+    <button data-tab="kaart" role="tab">💳 Kaarten</button>
+    <button data-tab="voucher" role="tab">🎟️ Vouchers <span id="tabtel"></span></button>
+  </div>
   <div id="sorteer" role="radiogroup" aria-label="Sorteren">
     <button data-sort="gebruik" role="radio">Meest gebruikt</button>
     <button data-sort="naam" role="radio">A–Z</button>
@@ -37,6 +41,14 @@
   </div>
   <div id="toonbarcode"></div>
   <div id="toonnummer" title="Tik om te kopiëren"></div>
+  <div id="toonsaldo" hidden>
+    <div id="toonbedrag"></div>
+    <div id="toongeldig"></div>
+    <div class="rij2">
+      <button id="toonaanpas" class="knop grijs donkertekst">✏️ Saldo aanpassen</button>
+      <button id="toonop" class="knop groen">✓ Is op</button>
+    </div>
+  </div>
   <div id="toonnotitie"></div>
   <div id="toontip">Zet je scherm op de helderste stand.</div>
   <button id="toonhelder" class="knop grijs helderknop" hidden>☀️ Helderste stand</button>
@@ -56,6 +68,13 @@
       <button id="fotoknop" class="grote knop grijs">🖼️ Uit screenshot</button>
     </div>
     <input id="fotobestand" type="file" accept="image/*" hidden>
+    <label>Soort
+      <select id="v_soort">
+        <option value="kaart">Klantenkaart</option>
+        <option value="voucher">Voucher / kortingsbon</option>
+        <option value="cadeaubon">Cadeaubon (met een bedrag)</option>
+      </select>
+    </label>
     <label>Naam winkel<input id="v_naam" maxlength="60" autocomplete="off" placeholder="bv. Colruyt"></label>
     <label>Nummer<input id="v_nummer" autocomplete="off" inputmode="text" placeholder="cijfers of tekst van de barcode"></label>
     <label>Type barcode
@@ -74,8 +93,16 @@
         <option value="pdf417">PDF417</option>
         <option value="azteccode">Aztec</option>
         <option value="datamatrix">Data Matrix</option>
+        <option value="geen">Geen barcode (alleen de code)</option>
       </select>
     </label>
+    <div id="v_bon" class="bonvelden" hidden>
+      <div class="rij2">
+        <label>Bedrag (€)<input id="v_bedrag" inputmode="decimal" autocomplete="off" placeholder="bv. 25"></label>
+        <label>Nog over (€)<input id="v_saldo" inputmode="decimal" autocomplete="off" placeholder="zelfde"></label>
+      </div>
+      <label>Geldig tot (optioneel)<input id="v_vervalt" type="date"></label>
+    </div>
     <div id="voorbeeld" class="voorbeeld"></div>
     <div class="label">Kleur</div>
     <div id="kleuren" class="kleuren"></div>
@@ -83,9 +110,11 @@
     <div class="logorij">
       <span id="logotoon" class="logotoon"></span>
       <button id="logozoek" class="knop grijs alleenserver">🔍 Zoek logo</button>
+      <button id="icoonknop" class="knop grijs">🙂 Icoontje</button>
       <button id="logoknop" class="knop grijs">Eigen foto</button>
       <button id="logoweg" class="knop grijs" hidden>Weg</button>
     </div>
+    <div id="iconen" class="iconen" hidden></div>
     <p class="klein alleenserver">Het logo wordt automatisch gezocht als je de naam van een gekende winkel typt. De kleur volgt het logo, tenzij je zelf een kleur kiest.</p>
     <p class="klein alleenlokaal">Kies een foto of screenshot van het logo; de kaartkleur past zich aan.</p>
     <input id="logobestand" type="file" accept="image/*" hidden>

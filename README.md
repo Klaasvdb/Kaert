@@ -43,9 +43,15 @@ Een nieuwe versie installeer je op dezelfde manier: je kaarten blijven staan.
 |:---:|:---:|:---:|:---:|
 | <img src="docs/img/gsm-az.png" width="190" alt="Lijst A–Z"> | <img src="docs/img/gsm-qr.png" width="190" alt="QR-code"> | <img src="docs/img/gsm-nieuw.png" width="190" alt="Nieuwe kaart"> | <img src="docs/img/gsm-delen.png" width="190" alt="Kaarten ontvangen: nieuw, heb je al, ander nummer"> |
 
+| Vouchers en cadeaubonnen | Saldo bijhouden | Icoontje als logo |
+|:---:|:---:|:---:|
+| <img src="docs/img/gsm-vouchers.png" width="190" alt="Tabblad vouchers met saldo, verlopen en opgebruikt"> | <img src="docs/img/gsm-voucher.png" width="190" alt="Cadeaubon met nog 12,40 van 25 euro"> | <img src="docs/img/gsm-iconen.png" width="190" alt="Keuze uit standaard icoontjes"> |
+
 - **Lijst** van kaarten met kleur en logo. Sorteren op *meest gebruikt* (standaard), *A–Z* of *volgorde van toevoegen*, en zoeken op naam.
 - **Tik op een kaart:** de barcode verschijnt groot op een wit scherm, het scherm blijft aan, en het nummer staat eronder (tik erop om het te kopiëren).
 - **☀️ Helderste stand:** één knop zet je scherm op de felste stand, zodat de kassa de code makkelijk leest. Sluit je de kaart of de app, dan gaat de helderheid vanzelf terug.
+- **🎟️ Vouchers en cadeaubonnen** in een eigen tabblad. Vul het bedrag in en hoeveel er nog op staat (*Saldo aanpassen*), en eventueel tot wanneer hij geldig is. Is hij op? Tik op **✓ Is op**: hij verhuist naar *Opgebruikt* (en kan terug). Verlopen bonnen krijgen een rood label. Een voucher zonder barcode kan ook: dan staat de code groot op het scherm.
+- **🙂 Icoontjes:** geen logo? Kies een icoontje (koffietas, boek, winkelkar, pizza, …). Het wordt op je gsm zelf getekend, er wordt niets gedownload.
 - **Toevoegen:** scan de barcode met de camera, lees hem uit een **screenshot**, of typ het nummer in en kies het type.
 - **🤝 Delen met je gezin:** ☰ → *Kaarten delen*. De ene gsm toont een QR-code, de andere scant ze. Je ziet meteen welke kaarten **nieuw** zijn, welke je **al hebt** en welke een **ander nummer** hebben (bv. de kaart van je partner), en je kiest zelf wat je toevoegt. Met één tik deel je daarna terug wat de ander nog niet had. Er gaat niets over het internet: alleen wie je scherm ziet, kan de code lezen.
 - **Types:** EAN-13, EAN-8, UPC-A/E, Code 128, Code 39, Code 93, ITF, ITF-14, Codabar, QR, PDF417, Aztec en Data Matrix.
@@ -128,7 +134,7 @@ Klarna heeft geen export. Het snelst gaat het zo:
 |:---:|:---:|:---:|:---:|
 | <img src="docs/img/horloge-tegel.png" width="190" alt="Kaert-tegel met de meest gebruikte kaarten"> | <img src="docs/img/horloge-koppelen.png" width="190" alt="Koppelcode op het horloge"> | <img src="docs/img/horloge-lijst.png" width="190" alt="Lijst op het horloge"> | <img src="docs/img/horloge-qr.png" width="190" alt="QR-code op het horloge"> |
 
-De app toont je kaarten als lijst. Tik erop en de barcode verschijnt op een wit scherm, op **maximale helderheid**. Veeg naar rechts om terug te gaan. De kaarten blijven op het horloge staan, dus het werkt ook zonder verbinding. De app heeft geen app op de gsm nodig: hij haalt de kaarten rechtstreeks bij je server, via wifi, LTE of de verbinding van je gsm.
+De app toont je kaarten en vouchers als lijst; bij een voucher of cadeaubon staat hoeveel er nog op staat en tot wanneer. Opgebruikte vouchers komen niet op het horloge. Tik erop en de barcode verschijnt op een wit scherm, op **maximale helderheid**. Veeg naar rechts om terug te gaan. De kaarten blijven op het horloge staan, dus het werkt ook zonder verbinding. De app heeft geen app op de gsm nodig: hij haalt de kaarten rechtstreeks bij je server, via wifi, LTE of de verbinding van je gsm.
 
 **Tegel:** de tegel *Klantenkaarten* toont je 3 meest gebruikte kaarten, met logo. Tik op een kaart en de barcode staat meteen op het scherm, zonder eerst de app te openen. Toevoegen: houd de wijzerplaat of een tegel ingedrukt, veeg naar het einde → **+** → *Klantenkaarten*. Sleep hem naar de eerste plaats om hem met één veeg te openen. (Of via ADB: `adb shell am broadcast -a com.google.android.wearable.app.DEBUG_SURFACE --es operation add-tile --ecn component io.github.klaasvdb.kaert/.KaertTegel`.)
 

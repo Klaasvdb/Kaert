@@ -92,7 +92,20 @@ function aanmelden() {
 
 /* ---------- lokale modus: dezelfde "API", maar alles in localStorage ---------- */
 const TYPES = ['ean13', 'ean8', 'upca', 'upce', 'code128', 'code39', 'code93', 'interleaved2of5', 'itf14',
-  'rationalizedCodabar', 'qrcode', 'pdf417', 'azteccode', 'datamatrix'];
+  'rationalizedCodabar', 'qrcode', 'pdf417', 'azteccode', 'datamatrix', 'geen'];
+const SOORTEN = ['kaart', 'voucher', 'cadeaubon'];
+const isBon = (k) => k.soort === 'voucher' || k.soort === 'cadeaubon';
+/** Bedrag uit een invoerveld of JSON: getal met max. 2 decimalen, of null. */
+function leesBedrag(v) {
+  if (v === null || v === undefined || v === '') return null;
+  const n = Math.round(parseFloat(String(v).replace(/\s|€/g, '').replace(',', '.')) * 100) / 100;
+  return Number.isFinite(n) && n >= 0 && n <= 100000 ? n : null;
+}
+const EURO = new Intl.NumberFormat('nl-BE', { style: 'currency', currency: 'EUR' });
+const euro = (n) => EURO.format(n || 0);
+const bedragVeld = (n) => (n === null || n === undefined ? '' : n.toFixed(2).replace('.', ',').replace(',00', ''));
+const vandaag = () => new Date().toISOString().slice(0, 10);
+const datumTekst = (d) => new Date(d + 'T12:00:00').toLocaleDateString('nl-BE', { day: 'numeric', month: 'long', year: 'numeric' });
 function lokaleKaart(k, oud) {
   if (!k || !String(k.naam || '').trim()) throw new Error('naam ontbreekt');
   if (!String(k.nummer || '').trim()) throw new Error('nummer ontbreekt');
@@ -104,6 +117,8 @@ function lokaleKaart(k, oud) {
     kleur: /^#[0-9a-f]{6}$/i.test(k.kleur || '') ? k.kleur : '#3b6ea5',
     logo: /^data:image\/(png|jpeg|webp);base64,/.test(k.logo || '') ? k.logo : '',
     notitie: String(k.notitie || '').trim().slice(0, 500), gewijzigd: nu, gemaakt: (oud && oud.gemaakt) || nu,
+    soort: SOORTEN.includes(k.soort) ? k.soort : 'kaart', bedrag: leesBedrag(k.bedrag), saldo: leesBedrag(k.saldo),
+    vervalt: /^\d{4}-\d{2}-\d{2}$/.test(k.vervalt || '') ? k.vervalt : '', op: !!k.op,
   });
 }
 async function lokaleApi(pad, o) {
@@ -172,25 +187,52 @@ $('sorteer').addEventListener('click', (e) => {
   sortering = s; localStorage.setItem(SORTERING, s); toonSortering(); toonLijst();
 });
 
+/* Tabbladen: klantenkaarten / vouchers en cadeaubonnen */
+const TAB = 'kaarten-tab';
+let tab = localStorage.getItem(TAB) === 'voucher' ? 'voucher' : 'kaart';
+$('tabs').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-tab]');
+  if (!b) return;
+  tab = b.dataset.tab; localStorage.setItem(TAB, tab); toonLijst();
+});
+
+function kaartTegel(k) {
+  const kleur = k.kleur || '#3b6ea5';
+  const letters = esc(k.naam.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase());
+  const logo = k.logo ? `<span class="logo" style="background-image:url('${k.logo}')"></span>` : `<span class="letters">${letters}</span>`;
+  let extra = '', badge = '';
+  if (isBon(k)) {
+    if (k.saldo !== null && k.saldo !== undefined) extra = `<span class="bon">${euro(k.saldo)}${k.bedrag ? ` <small>van ${euro(k.bedrag)}</small>` : ''}</span>`;
+    if (k.op) badge = '<span class="badge">Op</span>';
+    else if (k.vervalt && k.vervalt < vandaag()) badge = '<span class="badge">Verlopen</span>';
+    else if (k.vervalt) extra += `<span class="bon"><small>tot ${esc(new Date(k.vervalt + 'T12:00:00').toLocaleDateString('nl-BE'))}</small></span>`;
+  }
+  return `<button class="kaart${k.op ? ' op' : ''}" data-id="${esc(k.id)}" style="background:${kleur};color:${tekstKleur(kleur)}">${badge}${logo}<span class="naam">${esc(k.naam)}</span>${extra}</button>`;
+}
+
 function toonLijst() {
   const z = $('zoek').value.trim().toLowerCase();
   g = gebruik();
   toonSortering();
-  const lijst = kaarten
+  document.querySelectorAll('#tabs [data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
+  const bonnen = kaarten.filter(isBon);
+  const actief = bonnen.filter((k) => !k.op).length;
+  $('tabtel').textContent = actief ? '(' + actief + ')' : '';
+  const inTab = tab === 'voucher' ? bonnen : kaarten.filter((k) => !isBon(k));
+  const lijst = inTab
     .filter((k) => !z || k.naam.toLowerCase().includes(z) || (k.notitie || '').toLowerCase().includes(z))
     .sort(SORTEER[sortering] || SORTEER.gebruik);
   const el = $('lijst');
-  if (!kaarten.length) {
-    el.innerHTML = '<div class="leeg">Nog geen kaarten.<br>Tik op <b>＋</b> om je eerste klantenkaart toe te voegen.</div>';
+  if (!inTab.length) {
+    el.innerHTML = tab === 'voucher'
+      ? '<div class="leeg">Nog geen vouchers of cadeaubonnen.<br>Tik op <b>＋</b> om er een toe te voegen. Je kan het bedrag invullen en bijhouden hoeveel er nog op staat.</div>'
+      : '<div class="leeg">Nog geen kaarten.<br>Tik op <b>＋</b> om je eerste klantenkaart toe te voegen.</div>';
     return;
   }
-  if (!lijst.length) { el.innerHTML = '<div class="leeg">Geen kaart gevonden.</div>'; return; }
-  el.innerHTML = lijst.map((k) => {
-    const kleur = k.kleur || '#3b6ea5';
-    const letters = esc(k.naam.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase());
-    const logo = k.logo ? `<span class="logo" style="background-image:url('${k.logo}')"></span>` : `<span class="letters">${letters}</span>`;
-    return `<button class="kaart" data-id="${esc(k.id)}" style="background:${kleur};color:${tekstKleur(kleur)}">${logo}<span class="naam">${esc(k.naam)}</span></button>`;
-  }).join('');
+  if (!lijst.length) { el.innerHTML = '<div class="leeg">Niets gevonden.</div>'; return; }
+  const nogGoed = lijst.filter((k) => !k.op), op = lijst.filter((k) => k.op);
+  el.innerHTML = nogGoed.map(kaartTegel).join('')
+    + (op.length ? `<h3 class="kop2">Opgebruikt (${op.length})</h3>` + op.map(kaartTegel).join('') : '');
 }
 
 /* ---------- barcode ---------- */
@@ -213,9 +255,14 @@ function toonKaart(id) {
   const nr = k.nummer;
   $('toonnummer').textContent = /^\d+$/.test(nr) && nr.length > 8 ? nr.replace(/(\d{4})(?=\d)/g, '$1 ') : nr;
   const bc = $('toonbarcode');
-  bc.className = TWEED.has(k.type) ? 'tweed' : '';
-  try { bc.innerHTML = barcodeSVG(k.type, k.nummer, true); }
-  catch (e) { bc.innerHTML = '<p>Barcode kan niet getekend worden: ' + esc(foutTekst(e)) + '</p>'; }
+  bc.className = TWEED.has(k.type) ? 'tweed' : k.type === 'geen' ? 'geen' : '';
+  if (k.type === 'geen') bc.textContent = k.nummer;
+  else {
+    try { bc.innerHTML = barcodeSVG(k.type, k.nummer, true); }
+    catch (e) { bc.innerHTML = '<p>Barcode kan niet getekend worden: ' + esc(foutTekst(e)) + '</p>'; }
+  }
+  $('toonnummer').hidden = k.type === 'geen';
+  toonSaldo(k);
   $('toon').hidden = false;
   $('toonhelder').hidden = !APP;
   $('toontip').hidden = !!APP;
@@ -224,6 +271,48 @@ function toonKaart(id) {
   houdWakker();
   history.pushState({ laag: 'toon' }, '');
 }
+
+/* Saldo, geldigheid en "is op" bij een voucher of cadeaubon */
+function toonSaldo(k) {
+  $('toonsaldo').hidden = !isBon(k);
+  if (!isBon(k)) return;
+  const heeftSaldo = k.saldo !== null && k.saldo !== undefined;
+  $('toonbedrag').innerHTML = k.op ? '<span class="opbanner">Opgebruikt</span>'
+    : heeftSaldo ? 'Nog ' + euro(k.saldo) + (k.bedrag ? ` <span class="klein">van ${euro(k.bedrag)}</span>` : '') : '';
+  const verlopen = k.vervalt && k.vervalt < vandaag();
+  $('toongeldig').textContent = k.vervalt ? (verlopen ? 'Verlopen op ' : 'Geldig tot ') + datumTekst(k.vervalt) : '';
+  $('toongeldig').className = verlopen ? 'verlopen' : '';
+  $('toonaanpas').hidden = k.op || k.soort !== 'cadeaubon' && !heeftSaldo;
+  $('toonaanpas').parentElement.classList.toggle('een', $('toonaanpas').hidden);
+  $('toonop').textContent = k.op ? '↩︎ Toch niet op' : '✓ Is op';
+  $('toonop').className = 'knop ' + (k.op ? 'grijs donkertekst' : 'groen');
+}
+async function wijzigBon(veranderingen, bericht) {
+  const k = getoond;
+  if (!k) return;
+  const nieuw = Object.assign({}, k, veranderingen);
+  try {
+    const r = await api('/api/kaarten/' + encodeURIComponent(k.id), { method: 'PUT', body: nieuw });
+    await ververs(true);
+    getoond = kaarten.find((x) => x.id === k.id) || r || nieuw;
+    toonSaldo(getoond);
+    if (bericht) melding(bericht, 2500);
+  } catch (e) { alert(e instanceof LoginNodig ? 'Meld je opnieuw aan.' : e.message === 'offline' ? 'Geen verbinding.' : 'Bewaren mislukt: ' + e.message); }
+}
+$('toonaanpas').onclick = () => {
+  const k = getoond; if (!k) return;
+  const t = prompt('Hoeveel staat er nog op? (€)', bedragVeld(k.saldo));
+  if (t === null) return;
+  const n = leesBedrag(t);
+  if (n === null) { alert('Dat is geen geldig bedrag.'); return; }
+  if (n === 0) wijzigBon({ saldo: 0, op: true }, 'Saldo € 0: gemarkeerd als op.');
+  else wijzigBon({ saldo: n }, 'Nog ' + euro(n));
+};
+$('toonop').onclick = () => {
+  const k = getoond; if (!k) return;
+  if (k.op) wijzigBon({ op: false }, 'Weer actief');
+  else if (confirm('"' + k.naam + '" markeren als opgebruikt?')) wijzigBon({ op: true }, 'Gemarkeerd als op');
+};
 
 async function houdWakker() {
   if (APP) { try { APP.schermAan(true); } catch (e) { /* */ } return; }
@@ -264,7 +353,14 @@ function foutTekst(e) { return String((e && e.message) || e).replace(/^bwipp\.\w
 /* ---------- formulier ---------- */
 function openVorm(k) {
   bewerk = k || null;
-  $('vormtitel').textContent = k ? 'Kaart wijzigen' : 'Nieuwe kaart';
+  const soort = k ? (k.soort || 'kaart') : tab === 'voucher' ? 'voucher' : 'kaart';
+  $('v_soort').value = soort;
+  $('v_bedrag').value = k ? bedragVeld(k.bedrag) : '';
+  $('v_saldo').value = k ? bedragVeld(k.saldo) : '';
+  $('v_vervalt').value = k ? (k.vervalt || '') : '';
+  $('iconen').hidden = true;
+  toonSoort();
+  $('vormtitel').textContent = k ? 'Wijzigen' : soort === 'kaart' ? 'Nieuwe kaart' : 'Nieuwe voucher of bon';
   $('v_naam').value = k ? k.naam : '';
   $('v_nummer').value = k ? k.nummer : '';
   $('v_type').value = k ? k.type : 'ean13';
@@ -279,6 +375,11 @@ function openVorm(k) {
   $('vorm').scrollTop = 0;
   if (!(history.state && history.state.laag)) history.pushState({ laag: 'vorm' }, '');
 }
+
+function toonSoort() {
+  $('v_bon').hidden = $('v_soort').value === 'kaart';
+}
+$('v_soort').addEventListener('change', toonSoort);
 
 function tekenKleuren() {
   const el = $('kleuren');
@@ -300,7 +401,8 @@ function voorbeeld() {
   const nr = $('v_nummer').value.trim();
   const type = $('v_type').value;
   el.classList.remove('fout');
-  if (!nr) { el.textContent = 'Voorbeeld van de barcode verschijnt hier.'; return true; }
+  if (!nr) { el.textContent = type === 'geen' ? 'De code wordt groot getoond, zonder barcode.' : 'Voorbeeld van de barcode verschijnt hier.'; return true; }
+  if (type === 'geen') { el.textContent = nr; return true; }
   try { el.innerHTML = barcodeSVG(type, nr, false); return true; }
   catch (e) { el.classList.add('fout'); el.textContent = 'Past niet bij dit type: ' + foutTekst(e); return false; }
 }
@@ -311,9 +413,19 @@ async function bewaar() {
   const kaart = {
     naam: $('v_naam').value.trim(), nummer: $('v_nummer').value.trim(), type: $('v_type').value,
     kleur: vormKleur, logo: vormLogo, notitie: $('v_notitie').value.trim(),
+    soort: $('v_soort').value, bedrag: null, saldo: null, vervalt: '', op: bewerk ? !!bewerk.op : false,
   };
+  if (isBon(kaart)) {
+    for (const [veld, id] of [['bedrag', 'v_bedrag'], ['saldo', 'v_saldo']]) {
+      const t = $(id).value.trim();
+      kaart[veld] = leesBedrag(t);
+      if (t && kaart[veld] === null) { alert('Vul een geldig bedrag in, bv. 25 of 12,50.'); $(id).focus(); return; }
+    }
+    if (kaart.saldo === null && kaart.bedrag !== null) kaart.saldo = kaart.bedrag;   // nieuw: alles staat er nog op
+    kaart.vervalt = $('v_vervalt').value || '';
+  }
   if (!kaart.naam) { alert('Geef de kaart een naam.'); $('v_naam').focus(); return; }
-  if (!kaart.nummer) { alert('Vul het nummer in of scan de barcode.'); return; }
+  if (!kaart.nummer) { alert(kaart.type === 'geen' ? 'Vul de code in.' : 'Vul het nummer in of scan de barcode.'); return; }
   if (!voorbeeld()) { alert('Dit nummer past niet bij het gekozen type barcode. Kies een ander type.'); return; }
   $('vormbewaar').disabled = true;
   try {
@@ -330,7 +442,7 @@ async function bewaar() {
 }
 
 async function wis() {
-  if (!bewerk || !confirm('Kaart "' + bewerk.naam + '" verwijderen voor iedereen?')) return;
+  if (!bewerk || !confirm('"' + bewerk.naam + '" verwijderen' + (LOKAAL ? '?' : ' voor iedereen?'))) return;
   try {
     await api('/api/kaarten/' + encodeURIComponent(bewerk.id), { method: 'DELETE' });
     await ververs(true);
@@ -431,6 +543,32 @@ $('logozoek').onclick = async () => {
   if (r.kleur && !kleurGekozen) vormKleur = r.kleur;
   tekenKleuren(); tekenLogo();
 };
+/* Standaard icoontjes: een emoji, op het toestel getekend als PNG (geen download, geen externe bron) */
+const ICOONTJES = ['☕', '📚', '🛒', '🍞', '🥩', '🧀', '🍷', '🍺', '🍔', '🍕', '🍦', '🍰', '🥗', '💊', '🏥', '👓',
+  '👕', '👟', '👜', '💄', '🧴', '✂️', '💈', '🧸', '🎮', '🎬', '🎵', '🎭', '🏋️', '⚽', '🚲', '🚗', '⛽', '🅿️',
+  '✈️', '🏨', '🐾', '🌸', '🪴', '🔧', '🏠', '🛋️', '💡', '📱', '💻', '📷', '🎁', '🎟️', '💳', '⭐', '❤️', '🏷️'];
+function tekenIcoon(emoji) {
+  const c = document.createElement('canvas'); c.width = c.height = 160;
+  const g = c.getContext('2d');
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.font = '120px "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", sans-serif';
+  g.fillText(emoji, 80, 88);
+  return { logo: c.toDataURL('image/png'), kleur: hoofdkleur(g, 160, 160) };
+}
+$('icoonknop').onclick = () => {
+  const el = $('iconen');
+  if (!el.innerHTML) el.innerHTML = ICOONTJES.map((e) => `<button type="button" data-icoon="${e}" aria-label="icoon ${e}">${e}</button>`).join('');
+  el.hidden = !el.hidden;
+};
+$('iconen').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-icoon]');
+  if (!b) return;
+  const r = tekenIcoon(b.dataset.icoon);
+  vormLogo = r.logo; logoAuto = false;
+  if (r.kleur && !kleurGekozen) vormKleur = r.kleur;
+  $('iconen').hidden = true;
+  tekenKleuren(); tekenLogo();
+});
 $('logoknop').onclick = () => $('logobestand').click();
 $('logoweg').onclick = () => { vormLogo = ''; logoAuto = false; laatsteZoek = $('v_naam').value.trim(); tekenLogo(); };
 $('logobestand').onchange = async (e) => {
@@ -662,7 +800,9 @@ function vanB64url(t) {
 async function stroomOm(bytes, stream) { return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer()); }
 
 async function inpakken(lijst) {
-  const ruw = new TextEncoder().encode(JSON.stringify(lijst.map((k) => [k.naam, k.nummer, k.type, k.kleur, k.notitie || ''])));
+  const ruw = new TextEncoder().encode(JSON.stringify(lijst.map((k) => (isBon(k)
+    ? [k.naam, k.nummer, k.type, k.kleur, k.notitie || '', k.soort, k.bedrag, k.saldo, k.vervalt || '']
+    : [k.naam, k.nummer, k.type, k.kleur, k.notitie || '']))));
   let data = ruw, z = 'j';
   if ('CompressionStream' in window) { try { data = await stroomOm(ruw, new CompressionStream('deflate-raw')); z = 'z'; } catch (e) { /* zonder */ } }
   const t = b64url(data);
@@ -678,6 +818,8 @@ async function uitpakken(z, t) {
   return l.slice(0, 500).map((x) => ({
     naam: String(x[0] || '').slice(0, 60), nummer: String(x[1] || ''), type: TYPES.includes(x[2]) ? x[2] : 'code128',
     kleur: /^#[0-9a-f]{6}$/i.test(x[3] || '') ? x[3] : '#3b6ea5', notitie: String(x[4] || '').slice(0, 500),
+    soort: SOORTEN.includes(x[5]) ? x[5] : 'kaart', bedrag: leesBedrag(x[6]), saldo: leesBedrag(x[7]),
+    vervalt: /^\d{4}-\d{2}-\d{2}$/.test(x[8] || '') ? x[8] : '',
   })).filter((k) => k.naam && k.nummer);
 }
 
@@ -693,7 +835,7 @@ function stip(kleur) { return `<span class="stip" style="background:${esc(kleur)
 function kiesTeDelen(voorkeur) {
   stopDeelQr(); zetHelder(false);
   const kies = voorkeur ? new Set(voorkeur.map((k) => k.id)) : null;
-  $('d_kieslijst').innerHTML = kaarten.slice().sort(opNaam).map((k) => `<li><label><input type="checkbox" value="${esc(k.id)}"${!kies || kies.has(k.id) ? ' checked' : ''}>${stip(k.kleur)}<span class="wat">${esc(k.naam)}<span class="sub">${esc(k.nummer)}</span></span></label></li>`).join('')
+  $('d_kieslijst').innerHTML = kaarten.slice().sort(opNaam).map((k) => `<li><label><input type="checkbox" value="${esc(k.id)}"${(!kies && !k.op) || (kies && kies.has(k.id)) ? ' checked' : ''}>${stip(k.kleur)}<span class="wat">${esc(k.naam)}<span class="sub">${isBon(k) ? (k.soort === 'cadeaubon' ? 'Cadeaubon' : 'Voucher') + (k.saldo !== null && k.saldo !== undefined ? ' · ' + euro(k.saldo) : '') + (k.op ? ' · op' : '') + ' · ' : ''}${esc(k.nummer)}</span></span></label></li>`).join('')
     || '<li class="klein">Je hebt nog geen kaarten om te delen.</li>';
   deelStap('d_kies');
 }

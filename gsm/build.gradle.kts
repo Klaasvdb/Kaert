@@ -18,8 +18,8 @@ android {
         applicationId = "io.github.klaasvdb.kaert"   // zelfde naam als de horloge-app
         minSdk = 26          // Android 8 en nieuwer
         targetSdk = 34
-        versionCode = 200    // gsm 2xx, horloge 1..199
-        versionName = "0.2.0"
+        versionCode = 300    // gsm: 200 en hoger, horloge: onder 200
+        versionName = "0.3.0"
     }
 
     signingConfigs {

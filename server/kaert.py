@@ -35,7 +35,20 @@ CODETEKENS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"  # geen 0/O, 1/I/L
 
 TYPES = {"ean13", "ean8", "upca", "upce", "code128", "code39", "code93",
          "interleaved2of5", "itf14", "rationalizedCodabar", "qrcode",
-         "pdf417", "azteccode", "datamatrix"}
+         "pdf417", "azteccode", "datamatrix", "geen"}   # geen = alleen de code tonen (vouchers)
+SOORTEN = {"kaart", "voucher", "cadeaubon"}
+DATUM = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+def bedrag(v):
+    """Bedrag in euro (max. 2 decimalen) of None."""
+    if v is None or v == "":
+        return None
+    try:
+        n = round(float(str(v).replace(",", ".")), 2)
+    except (TypeError, ValueError):
+        return None
+    return n if 0 <= n <= 100000 else None
 KLEUR = re.compile(r"^#[0-9a-fA-F]{6}$")
 LOGO = re.compile(r"^data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$")
 
@@ -237,6 +250,11 @@ def schoon(k, wie, bestaand=None):
         "naam": naam, "nummer": nummer, "type": typ, "kleur": kleur, "logo": logo,
         "notitie": str(k.get("notitie", "")).strip()[:500],
         "gewijzigd": nu, "door": wie,
+        # vouchers en cadeaubonnen
+        "soort": k.get("soort") if k.get("soort") in SOORTEN else "kaart",
+        "bedrag": bedrag(k.get("bedrag")), "saldo": bedrag(k.get("saldo")),
+        "vervalt": str(k.get("vervalt") or "") if DATUM.match(str(k.get("vervalt") or "")) else "",
+        "op": bool(k.get("op")),
     })
     uit.setdefault("gemaakt", nu)
     return uit, None
@@ -366,7 +384,9 @@ class H(BaseHTTPRequestHandler):
                     schrijf_horloges(hd)
                 d = lees()
             return self.stuur(200, {"titel": TITEL, "versie": d["versie"], "kaarten": [
-                {k: x.get(k, "") for k in ("id", "naam", "nummer", "type", "kleur", "logo", "notitie")} for x in d["kaarten"]]})
+                dict({k: x.get(k, "") for k in ("id", "naam", "nummer", "type", "kleur", "logo", "notitie", "vervalt")},
+                     soort=x.get("soort") or "kaart", saldo=x.get("saldo"))
+                for x in d["kaarten"] if not x.get("op")]})   # opgebruikte vouchers niet op het horloge
         if p == "/api/wear/horloges":
             with slot:
                 hd = lees_horloges()
